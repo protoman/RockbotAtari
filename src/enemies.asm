@@ -273,6 +273,12 @@ BossShot:   .byte 80,  130, 90,  50,  120, 60,  65,  48
 BossMode:   .byte 0,   0,   BF_FLY, BF_FLY, 0, BF_TELE, 0, 0
 
 Boss subroutine
+    ldy level
+    cpy #FIRST_CASTLE
+    ldy #0
+    bcc .robot
+    jmp CastleBoss
+.robot
     inc enT,x
     ldx level
     lda enT
@@ -358,6 +364,119 @@ Boss subroutine
     sec
     sbc enDir
     sta enDir
+    rts
+
+; ------------------------------------------------------------------ castle
+; The body of these bosses is the room itself; the enemy is only its weak
+; point. It rides up and down (CsTop <> CsBottom) or drifts left and right,
+; shoots, and in the last stage hides behind a shutter.
+;            Spinner  Terror  Tank  Wasper  Destrin
+CsTop:      .byte 24,     48,   32,     32,      40
+CsBottom:   .byte 56,     48,   48,     32,      48
+CsLeft:     .byte 104,    24,  104,     24,      96
+CsRight:    .byte 104,   120,  104,    120,      96
+CsMask:     .byte 3,       1,    7,      1,       3     ; frames per step - 1
+CsShot:     .byte 70,     90,   60,     50,      40
+CsMouth:    .byte 0,       0,    0,      0,      80     ; x of the shutter
+
+; jclk = shutter open, enT+1 = its clock, enDir+1 = direction of travel
+CastleBoss subroutine
+    lda level
+    sec
+    sbc #FIRST_CASTLE
+    tax
+    lda frame
+    and CsMask,x
+    bne .shoot
+    lda CsTop,x
+    cmp CsBottom,x
+    beq .sideways
+    lda enY                 ; the direction follows from the end reached,
+    cmp CsTop,x             ; so the starting position does not matter
+    beq .forward
+    cmp CsBottom,x
+    beq .back
+    bne .stepY
+.forward
+    lda #1
+    sta enDir+1
+    bne .stepY
+.back
+    lda #$FF
+    sta enDir+1
+.stepY
+    lda enY
+    clc
+    adc enDir+1
+    sta enY
+    jmp .shoot
+.sideways
+    lda enX
+    cmp CsLeft,x
+    beq .right
+    cmp CsRight,x
+    beq .left
+    bne .stepX
+.right
+    lda #1
+    sta enDir+1
+    bne .stepX
+.left
+    lda #$FF
+    sta enDir+1
+.stepX
+    lda enX
+    clc
+    adc enDir+1
+    sta enX
+.shoot
+    inc enT
+    lda enT
+    cmp CsShot,x
+    bcc .shutter
+    lda #0
+    sta enT
+    ldx #0
+    jsr EnemyFire
+.shutter
+    lda level
+    sec
+    sbc #FIRST_CASTLE
+    tax
+    lda CsMouth,x
+    beq .done
+    inc enT+1
+    lda enT+1
+    and #$7F
+    bne .done
+    lda jclk
+    beq .swap               ; closed: open
+    lda px                  ; do not shut the player in
+    clc
+    adc #8
+    cmp CsMouth,x
+    bcc .swap
+    dec enT+1               ; try again next frame
+    rts
+.swap
+    lda jclk
+    eor #1
+    sta jclk
+    ldx #0
+    ldy doorRow
+.rows
+    lda.w RowIds,y
+    sta tmp
+    lda openIds,x
+    sta.w RowIds,y
+    lda tmp
+    sta openIds,x
+    iny
+    inx
+    cpx #4
+    bne .rows
+.done
+    ldx #0
     rts
 
 SwoopY:
@@ -556,6 +675,8 @@ HitEnemy subroutine
     bne .done
     lda level               ; weak to the previous stage's weapon
     beq .one
+    cmp #FIRST_CASTLE
+    bcs .one                ; castle bosses have no weakness
     cmp weapon
     bne .one
     lda enHP,x

@@ -244,6 +244,9 @@ Theme2:
     align 128
 Theme3:
     THEME $34, $54, $1C
+    align 128
+Theme4:
+    THEME $04, $06, $08
 
     include "../gen/sprites.inc"
 

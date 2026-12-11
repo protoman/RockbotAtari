@@ -5,7 +5,7 @@ import sys
 
 from emu import Emu
 
-ROOMS = [3, 3, 4, 4, 5, 5, 6, 6]
+ROOMS = (3, 3, 4, 4, 5, 5, 6, 6, 4, 4, 5, 5, 6)
 failed = []
 
 
@@ -204,13 +204,100 @@ def fanfare():
           (e.tia[0x19], e.tia[0x1A]))
     check("weapon screen keeps 262 lines", lengths == {262}, lengths)
     e = start()
-    goto(e, 7, 5)                               # the last boss
+    goto(e, 12, 5)                              # the last boss
     e["enHP"] = 0
     e.run(250)
     e.tap("fire")
     lengths = {e.frame()[0] for _ in range(20)}
     check("ending screen keeps 262 lines", e["state"] == 3 and lengths == {262},
           (e["state"], lengths))
+
+
+def weapon_switch():
+    e = start()
+    e["owned"] = 3
+    e.frame("down")
+    e.frame("down", "fire")
+    check("down + button changes weapon without a shot",
+          e["weapon"] == 1 and e["sx"] == 0, (e["weapon"], e["sx"]))
+    e.frame()
+    e.tap("fire")
+    check("the button alone still shoots", e["weapon"] == 1 and e["sx"] != 0)
+
+
+def castle():
+    e = Emu()
+    e.run(3)
+    e.tap("left")
+    check("stage select wraps to the last castle stage", e["level"] == 12, e["level"])
+    e.tap("fire")
+    e.run(3)
+    check("castle stages start with every weapon",
+          e["state"] == 1 and e["owned"] == 255, (e["state"], e["owned"]))
+
+    e = start()
+    goto(e, 7, 5)                               # eighth bot: the castle follows
+    e["enHP"] = 0
+    e.run(250)
+    e.tap("fire")
+    e.run(3)
+    check("the castle follows the eighth stage", (e["level"], e["state"]) == (8, 1),
+          (e["level"], e["state"]))
+
+    e = start()
+    goto(e, 8, 3)                               # Super Spinner
+    check("castle boss has 16 HP", e["enHP"] == 16, e["enHP"])
+    ys, lengths = set(), set()
+    for _ in range(300):
+        e["pinv"] = 200
+        lengths.add(e.frame()[0])
+        ys.add(e["enY"])
+    check("the spinner core rides up and down", (min(ys), max(ys)) == (24, 56),
+          (min(ys), max(ys)))
+    e["px"], e["py"], e["pstate"] = 64, 40, 1   # shoot it from in front
+    before = e["enHP"]
+    for f in range(240):
+        e["pinv"], e["py"], e["vy"], e["pstate"] = 200, 40, 0, 1
+        e.frame(*(("fire",) if f % 8 == 0 else ()))
+        lengths.add(e.frames[-1][0])
+    check("shots hurt the core", e["enHP"] < before, e["enHP"])
+    check("castle boss room keeps 262 lines", lengths == {262}, lengths)
+    owned = e["owned"]
+    e["enHP"] = 0
+    e.run(150)
+    check("a castle boss gives no weapon", e["state"] == 2 and e["owned"] == owned,
+          (e["state"], e["owned"]))
+    check("stage done screen keeps 262 lines", e.frame()[0] == 262)
+    check("castle progress is saved", e.key.mem[0x7F42] == 9, e.key.mem[0x7F42])
+    key = e.key
+    e = Emu()
+    e.key = key
+    e.run(4)
+    check("castle progress is read back", (e["cleared"], e["level"]) == (9, 9),
+          (e["cleared"], e["level"]))
+
+    e = start()
+    goto(e, 12, 5)                              # Dr. Destrin
+    rows = lambda: bytes(e.ram[e.sym["RowIds"] - 0x80 + 10 + i] for i in range(4))
+    shut = rows()
+    seen = []
+    for _ in range(600):
+        e["pinv"] = 200
+        e.frame()
+        seen.append((e["jclk"], rows()))
+    check("the shutter opens and closes",
+          {j for j, _ in seen} == {0, 1} and all((r == shut) == (j == 0) for j, r in seen))
+    e["px"], e["jclk"] = 82, 0
+    while not e["jclk"]:
+        e["pinv"] = 200
+        e.frame()
+    e["px"] = 82
+    stayed = True
+    for _ in range(300):
+        e["pinv"], e["px"], e["py"], e["vy"] = 200, 82, 40, 0
+        e.frame()
+        stayed &= e["jclk"] == 1
+    check("the shutter does not close on the player", stayed)
 
 
 def kernel_timing():
@@ -272,6 +359,8 @@ if __name__ == "__main__":
     stage_select()
     music()
     fanfare()
+    weapon_switch()
+    castle()
     kernel_timing()
     fuzz(600 if "all" in sys.argv else 60)
     print(f"{len(failed)} failed" if failed else "all passed")

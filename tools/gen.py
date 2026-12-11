@@ -14,6 +14,7 @@ ENEMY_TYPES = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5}
 ARMORED = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5}
 BOSS = 6
 FIRST_HIGH_LEVEL = 4        # levels 5-8 live in bank 6, levels 1-4 in bank 7
+FIRST_CASTLE = 8            # levels 9-13 are the castle, in bank 4
 
 # ---------------------------------------------------------------- level text
 
@@ -49,11 +50,11 @@ def half_row(cells, top, ladder_col, opened):
     """One 8-line strip: (40 playfield pixels, wall, floor, spike, ladder)."""
     pix, wall, floor, spike, ladder = [], [], [], [], 0
     for c, ch in enumerate(cells):
-        if ch == "D" and opened:
+        if ch in "DM" and opened:
             ch = "."
         w = f = s = 0
         p = (0, 0)
-        if ch == "#":
+        if ch in "#M":
             p, w, f = (1, 1), 1, 1
         elif ch in "=T":
             if top:
@@ -155,10 +156,13 @@ def reachable(rows, targets):
 def door_row(grid, boss, where):
     """Map row of the door's upper half. Boss rooms have none."""
     cells = [(c, r) for r, line in enumerate(grid) for c, ch in enumerate(line) if ch == "D"]
-    if boss:
+    if boss:                    # no door; a shutter (M) uses the same swap
         if cells:
             sys.exit(f"{where}: a boss room has no door")
-        return 8
+        rows = sorted({r for r, line in enumerate(grid) if "M" in line})
+        if rows and (len(rows) != 2 or rows[1] != rows[0] + 1):
+            sys.exit(f"{where}: the shutter is two rows high")
+        return rows[0] if rows else 8
     r = cells[0][1] if cells else 0
     if cells != [(COLS - 1, r), (COLS - 1, r + 1)] or not 1 <= r <= ROWS - 3:
         sys.exit(f"{where}: the door is two D, one above the other, in column {COLS}")
@@ -189,7 +193,7 @@ def build_room(room, rows, level, number):
             elif ch in ARMORED:
                 if level == 0:
                     sys.exit(f"{where}: stage 1 cannot have armored enemies")
-                enemies.append((ARMORED[ch] | (level << 4), c, r))
+                enemies.append((ARMORED[ch] | (((level - 1) % 8 + 1) << 4), c, r))
             elif ch == "B":
                 enemies.append((BOSS, c, r))
     if start is None:
@@ -248,6 +252,12 @@ SPRITES = {
     "Boss6":   "...XX... ..XXXX.. .XXXXXX. XXXXXXXX ..X..X.. .XXXXXX. XXXXXXXX XXXXXXXX",
     "Boss7":   "....X.X. .....X.. ..XXXX.. .X.XX.X. XXXXXXXX X.XXXX.X ..X..X.. .XX..XX.",
     "Boss8":   "X..XX..X .X.XX.X. ..XXXX.. XXX..XXX XXXXXXXX ..XXXX.. .XX..XX. X.X..X.X",
+    # castle weak points: Super Spinner, Gas Terror, Heavy Tank, Wasper, Dr. Destrin
+    "Boss9":   "...XXX.. X..XXXX. XX.X..X. XXX..XXX XXX..XXX .X..X.XX .XXXX..X ..XXX...",
+    "Boss10":  "..XXXX.. .X....X. X.XXXX.X X.X..X.X X.X..X.X X.XXXX.X .X....X. ..XXXX..",
+    "Boss11":  "XXXXXXXX X......X ..XXXX.. XXX..XXX XXX..XXX ..XXXX.. X......X XXXXXXXX",
+    "Boss12":  "XX....XX XXXX.XXX ..XXXXX. XXXXXXX. XXXXXXX. ..XXXXX. XXXX.XXX XX....XX",
+    "Boss13":  "..XXXX.. .XXXXXX. XXXXXXXX XX.XX.XX XXXXXXXX .XX..XX. .XXXXXX. .X.XX.X.",
 }
 
 
@@ -279,6 +289,10 @@ FONT = {
 TEXTS = [
     ("TxCopy", "(C) IURI"), ("TxName", "FIEDORUK"),
     *[(f"TxStage{i}", f"- STAGE {i} -") for i in range(1, 9)],
+    *[(f"TxStage{i + 8}", f"- CASTLE {i} -") for i in range(1, 6)],
+    ("TxArea9", "LAVA PIT"), ("TxArea10", "SPACE BASE"), ("TxArea11", "POWER GRID"),
+    ("TxArea12", "FACTORY"), ("TxArea13", "FROZEN LAIR"),
+    ("TxDone", "STAGE DONE"),
     ("TxArea1", "CHAOS CITY"), ("TxArea2", "DEEP JUNGLE"), ("TxArea3", "FLOWER FIELD"),
     ("TxArea4", "ATLANTIDA"), ("TxArea5", "SUN REALM"), ("TxArea6", "TRICK CASTLE"),
     ("TxArea7", "DARK MINE"), ("TxArea8", "CRYSTAL MAZE"),
@@ -375,9 +389,10 @@ def main():
     txt += "LadderRows:\n" + byte_lines([r[4] for r in rows.list])
     (out / "rows_logic.inc").write_text(txt)
 
-    # room records, two banks
+    # room records, three banks
     for bank, rng in ((7, range(0, FIRST_HIGH_LEVEL)),
-                      (6, range(FIRST_HIGH_LEVEL, len(levels)))):
+                      (6, range(FIRST_HIGH_LEVEL, FIRST_CASTLE)),
+                      (4, range(FIRST_CASTLE, len(levels)))):
         txt = ""
         for i in rng:
             for j, rec in enumerate(recs[i]):
@@ -389,11 +404,11 @@ def main():
 
     first, total = [], 0
     for i, lv in enumerate(levels):
-        if i == FIRST_HIGH_LEVEL:
+        if i in (FIRST_HIGH_LEVEL, FIRST_CASTLE):
             total = 0
         first.append(total)
         total += len(lv)
-    txt = f"LEVEL_COUNT = {len(levels)}\nFIRST_HIGH_LEVEL = {FIRST_HIGH_LEVEL}\n"
+    txt = f"LEVEL_COUNT = {len(levels)}\nFIRST_HIGH_LEVEL = {FIRST_HIGH_LEVEL}\nFIRST_CASTLE = {FIRST_CASTLE}\n"
     txt += f"ROOM_SIZE = {ROOM_SIZE}\n"
     txt += "LevelFirstRoom:\n" + byte_lines(first)
     txt += "LevelBossRoom:\n" + byte_lines([len(lv) - 1 for lv in levels])

@@ -154,13 +154,17 @@ ReadInput subroutine
 ; ------------------------------------------------------------------ states
 Overscan subroutine
     lda state
-    beq Title
+    bne .notTitle
+    jmp Title
+.notTitle
     cmp #ST_PLAY
     bne .msg
     jmp Play
 .msg
     cmp #ST_GET
-    beq WeaponGet
+    bne .ending
+    jmp WeaponGet
+.ending
     ; ending
     lda timer
     beq .endWait
@@ -185,14 +189,24 @@ Title subroutine
     beq .noPrev
     dec level
 .noPrev
-    lda level
-    and #7
+    lda level               ; wrap around all stages
+    bpl .low
+    lda #LEVEL_COUNT-1
+.low
+    cmp #LEVEL_COUNT
+    bcc .wrapped
+    lda #0
+.wrapped
     sta level
     lda pressed
     and #BTN_FIRE|BTN_JUMP
     beq .done
     ; a stage picked here starts with the weapons of every stage before it
     ldx level
+    cpx #FIRST_CASTLE
+    bcc .before
+    ldx #FIRST_CASTLE       ; the castle: every weapon
+.before
     lda WeaponsBefore,x
     sta owned
     lda #0
@@ -202,7 +216,7 @@ Title subroutine
     rts
 
 WeaponsBefore:
-    .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F
+    .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF
 
 EnterTitle subroutine
     lda #ST_TITLE
@@ -213,7 +227,7 @@ EnterTitle subroutine
     sta AUDV1
     jsr StartMusic          ; A = 0: the title theme
     lda cleared             ; preselect the first stage not beaten yet
-    cmp #8
+    cmp #LEVEL_COUNT
     bcc .ok
     lda #0
 .ok
@@ -273,12 +287,17 @@ StartRoom subroutine
     clc
     adc room
     sta idx                 ; room number inside its bank
+    cpx #FIRST_CASTLE
+    bcs .castle
     cpx #FIRST_HIGH_LEVEL
     bcs .high
     FAR 7, LoadRoom7
     jmp .loaded
 .high
     FAR 6, LoadRoom6
+    jmp .loaded
+.castle
+    FAR 4, LoadRoom4
 .loaded
     lda #0
     sta sx
@@ -377,6 +396,12 @@ PlayerInput subroutine
     lda pressed
     and #BTN_FIRE
     beq .noFire
+    lda buttons
+    and #BTN_DOWN           ; down + action: next weapon, no shot
+    beq .shoot
+    jsr NextWeapon
+    jmp .noFire
+.shoot
     jsr Shoot
 .noFire
     lda pressed
@@ -887,9 +912,12 @@ RoomExit subroutine
     ; boss beaten: a short pause, then the new weapon
     dec timer
     bne .done
+    cpx #FIRST_CASTLE
+    bcs .noWeapon           ; castle bosses give nothing
     lda BitMask,x
     ora owned
     sta owned
+.noWeapon
     inx
     cpx cleared
     bcc .noSave

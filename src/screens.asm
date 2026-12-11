@@ -170,6 +170,16 @@ GetScreen subroutine
     jsr Blank
     lda #$0E
     jsr TextColor
+    lda level
+    cmp #FIRST_CASTLE
+    bcc .weapon
+    TEXT TxDone             ; the castle gives no weapon
+    jsr Draw2x
+    ldx #54
+    jsr Blank
+    jsr Hero
+    jmp ScreenDone
+.weapon
     TEXT TxGot
     jsr Draw2x
     ldx #10
@@ -296,6 +306,9 @@ Hero subroutine
     lda state
     cmp #ST_GET
     bne .col
+    lda level
+    cmp #FIRST_CASTLE
+    bcs .col
     ldx level               ; show the new weapon's colour
     inx
 .col
@@ -350,9 +363,13 @@ WeaponColor2:
     .byte $66, $46, $F6, $5C, $9C, $1C, $8A, $38, $C8
 
 StageLo:    .byte <TxStage1, <TxStage2, <TxStage3, <TxStage4, <TxStage5, <TxStage6, <TxStage7, <TxStage8
+            .byte <TxStage9, <TxStage10, <TxStage11, <TxStage12, <TxStage13
 StageHi:    .byte >TxStage1, >TxStage2, >TxStage3, >TxStage4, >TxStage5, >TxStage6, >TxStage7, >TxStage8
+            .byte >TxStage9, >TxStage10, >TxStage11, >TxStage12, >TxStage13
 AreaLo:     .byte <TxArea1, <TxArea2, <TxArea3, <TxArea4, <TxArea5, <TxArea6, <TxArea7, <TxArea8
+            .byte <TxArea9, <TxArea10, <TxArea11, <TxArea12, <TxArea13
 AreaHi:     .byte >TxArea1, >TxArea2, >TxArea3, >TxArea4, >TxArea5, >TxArea6, >TxArea7, >TxArea8
+            .byte >TxArea9, >TxArea10, >TxArea11, >TxArea12, >TxArea13
 WpnLo:      .byte <TxWpn1, <TxWpn2, <TxWpn3, <TxWpn4, <TxWpn5, <TxWpn6, <TxWpn7, <TxWpn8
 WpnHi:      .byte >TxWpn1, >TxWpn2, >TxWpn3, >TxWpn4, >TxWpn5, >TxWpn6, >TxWpn7, >TxWpn8
 

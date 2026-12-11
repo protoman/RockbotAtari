@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Can the door of each room be reached? Searches with the game's own player
-code (PlayerInput and PlayerPhysics), run in the emulator. Enemies are ignored."""
+"""Can every room be finished? Searches with the game's own player code
+(PlayerInput and PlayerPhysics), run in the emulator. In normal rooms the door
+must be reachable and the enemies shootable; in castle boss rooms every position of the weak point must be
+in the line of fire. Enemies are ignored."""
 
 import heapq
 import sys
@@ -25,26 +27,79 @@ def call(e, routine):
     e.pending.clear()
 
 
-def door_reachable(e, limit=3000):
-    """e is in the room to check. Returns True when the player can walk out."""
-    e = prepare(e)
+def search(e, goal, towards, limit=3000):
+    """Best first search over the places the player can stand on or hang from.
+    goal(e) is asked after every frame; towards(node) orders the search."""
     start = tuple(e[n] for n in STATE)
-    door_y = e["doorRow"] * 4 + 8
     seen = {start[:3]}
     todo = [(0, 0, start)]
     count = 0
     while todo and count < limit:
         _, _, node = heapq.heappop(todo)
         for held, delay, length in actions(node[2]):
-            found = run(e, node, held, delay, length)
-            if found == "door":
+            found = run(e, node, held, delay, length, goal)
+            if found == "goal":
                 return True
             if found and found[:3] not in seen:
                 seen.add(found[:3])
                 count += 1
-                cost = (147 - found[0]) // 8 + abs(found[1] - door_y) // 4
-                heapq.heappush(todo, (cost, count, found))
+                heapq.heappush(todo, (towards(found), count, found))
     return False
+
+
+def door_reachable(e):
+    """e is in the room to check. Returns True when the player can walk out."""
+    e = prepare(e)
+    door_y = e["doorRow"] * 4 + 8
+    return search(e, lambda e: e["px"] >= 147,
+                  lambda n: (147 - n[0]) // 8 + abs(n[1] - door_y) // 4)
+
+
+def core_exposed(e, grid):
+    """Castle boss room: True when a shot can reach the weak point wherever it
+    is on its way. Returns (ok, positions never in the line of fire)."""
+    e.mpu.sp = 0xFF
+    i = e["level"] - 8
+    table = lambda name: e.read(e.sym[name] + i)
+    e.bank = 0
+    top, bottom, left, right = map(table, ("CsTop", "CsBottom", "CsLeft", "CsRight"))
+    missing = {(x, y) for x in range(left, right + 1, 4) for y in range(top, bottom + 1)}
+
+    def shot(e):
+        row_y = e["py"] + 3
+        cells = grid[min(row_y // 8, 10)]
+        for x, y in list(missing):
+            if not (row_y <= y + 7 and row_y + 1 >= y):
+                continue
+            mine, theirs = (e["px"] + 3) // 8, (x + 7) // 8
+            lo, hi = sorted((mine, theirs))
+            if "#" not in cells[lo:hi]:
+                missing.discard((x, y))
+        return not missing
+
+    ok = search(e, shot, lambda n: n[1], limit=600)
+    return ok, sorted(missing)
+
+
+def enemies_exposed(e, grid):
+    """Every enemy that stays on its row (bees come down by themselves) must be
+    in the line of fire from somewhere. Returns those that never are."""
+    e.mpu.sp = 0xFF
+    missing = {(c, r) for r, line in enumerate(grid) for c, ch in enumerate(line)
+               if ch in "1245abde"}
+
+    def shot(e):
+        row = (e["py"] + 3) // 8
+        mine = (e["px"] + 3) // 8
+        for c, r in list(missing):
+            if r == row and "#" not in grid[r][min(mine, c):max(mine, c)]:
+                missing.discard((c, r))
+        return not missing
+
+    if missing:
+        search(e, shot, lambda n: min(abs(n[1] - r * 8) for _, r in missing | {(0, 9)}),
+               limit=600)
+    return sorted(missing)
 
 
 def prepare(e):
@@ -70,7 +125,7 @@ def actions(pstate):
     yield DOWN, 0, 8
 
 
-def run(e, node, held, delay, length):
+def run(e, node, held, delay, length, goal):
     for name, v in zip(STATE, node):
         e[name] = v
     e["php"], e["pdead"] = 8, 0
@@ -87,8 +142,8 @@ def run(e, node, held, delay, length):
         call(e, "PlayerPhysics")
         if e["pdead"]:
             return None
-        if e["px"] >= 147:
-            return "door"
+        if goal(e):
+            return "goal"
         done = f + 1 >= length if not jump else f > 2
         if done and e["pstate"] != P_AIR:
             return tuple(e[n] for n in STATE)
@@ -96,17 +151,36 @@ def run(e, node, held, delay, length):
 
 
 def main():
+    from gen import parse
     from test import goto, start
-    levels = [len(lv) for lv in __import__("gen").parse("levels/levels.txt")]
-    bad = []
+    levels = parse("levels/levels.txt")
+    only = sys.argv[1:]                     # e.g. 9.2 13.6
+    bad = 0
     for level, rooms in enumerate(levels):
-        for room in range(rooms - 1):           # boss rooms have no door
+        for room, data in enumerate(rooms):
+            if data["boss"] and level < 8:
+                continue                        # flat rooms, nothing to climb
+            if only and f"{level+1}.{room+1}" not in only:
+                continue
             e = start()
             goto(e, level, room)
-            if not door_reachable(e):
-                bad.append((level + 1, room + 1))
-                print(f"level {level+1} room {room+1}: door not reached", flush=True)
-    print(f"{sum(levels) - len(levels)} doors checked, {len(bad)} not reached")
+            where = f"level {level+1} room {room+1}"
+            if data["boss"]:
+                ok, missing = core_exposed(e, data["rows"])
+                if not ok:
+                    bad += 1
+                    print(f"{where}: weak point out of reach at {missing[:6]}", flush=True)
+            else:
+                missing = enemies_exposed(e, data["rows"])
+                if missing:
+                    bad += 1
+                    print(f"{where}: cannot shoot the enemies at {missing}", flush=True)
+                e = start()
+                goto(e, level, room)
+                if not door_reachable(e):
+                    bad += 1
+                    print(f"{where}: door not reached", flush=True)
+    print(f"{sum(map(len, levels)) - 8} rooms checked, {bad} failed")
     sys.exit(1 if bad else 0)
 
 

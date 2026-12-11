@@ -261,6 +261,11 @@ SetupDisplay subroutine
     lda level
     and #3
     tax
+    lda level
+    cmp #FIRST_CASTLE
+    bcc .theme
+    ldx #4                  ; grey stone
+.theme
     lda ThemeLo,x
     sta colPtr
     lda ThemeHi,x
@@ -330,15 +335,15 @@ RecOfs subroutine
 ShotWidth:  .byte $10, $30, $20, $30, $30, $20, $20, $30, $10
 WeaponColor:
     .byte $66, $46, $F6, $5C, $9C, $1C, $8A, $38, $C8
-BossColor:  .byte $46, $2A, $5C, $9A, $1C, $6C, $36, $CA
+BossColor:  .byte $46, $2A, $5C, $9A, $1C, $6C, $36, $CA, $36, $C8, $1E, $FA, $44
 WalkFrames:     .byte 1, 0, 2, 0
 PlayerFrameLo:  .byte <SprPlStand, <SprPlRun, <SprPlRun2, <SprPlJump, <SprPlClimb
 PlayerFrameHi:  .byte >SprPlStand, >SprPlRun, >SprPlRun2, >SprPlJump, >SprPlClimb
 ; index = type - 1 (7 = open helmet)
 EnemyGfxLo:     .byte <SprEnHelm, <SprEnWalk, <SprEnBee, <SprEnJump, <SprEnTur, 0, <SprEnHelmO
 EnemyGfxHi:     .byte >SprEnHelm, >SprEnWalk, >SprEnBee, >SprEnJump, >SprEnTur, 0, >SprEnHelmO
-ThemeLo:        .byte <Theme0, <Theme1, <Theme2, <Theme3
-ThemeHi:        .byte >Theme0, >Theme1, >Theme2, >Theme3
+ThemeLo:        .byte <Theme0, <Theme1, <Theme2, <Theme3, <Theme4
+ThemeHi:        .byte >Theme0, >Theme1, >Theme2, >Theme3, >Theme4
 BarPF2:         .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
 BarPF0:         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$10,$30,$70,$F0,$F0,$F0,$F0,$F0
 BarPF1:         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$80,$C0,$E0,$F0

@@ -163,7 +163,7 @@ SaveLoad subroutine
     cmp SkBuf+3
     bne .done
     lda SkBuf+2
-    cmp #9
+    cmp #LEVEL_COUNT+1
     bcs .done
     sta cleared
 .done

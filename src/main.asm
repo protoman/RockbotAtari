@@ -4,7 +4,7 @@
 ;   bank 1  gameplay kernel and display setup, row tables, sprites
 ;   bank 2  title / weapon-get / ending screens, music, SaveKey
 ;   bank 3  free, reserved for more code
-;   bank 4  free
+;   bank 4  rooms, castle stages 9-13, and their loader
 ;   bank 5  free
 ;   bank 6  rooms, stages 5-8, and their loader
 ;   bank 7  rooms, stages 1-4, and their loader
@@ -76,26 +76,7 @@ HOMESPOT    = $FFF4+HOME
         jsr FARCALL
     ENDM
 
-    seg code
-    BANK 0
-    include "logic.asm"
-    STUB 0
-    BANK 1
-    include "kernel.asm"
-    STUB 1
-    BANK 2
-    include "screens.asm"
-    include "savekey.asm"
-    include "music.asm"
-    STUB 2
-    BANK 3
-    STUB 3
-    BANK 4
-    STUB 4
-    BANK 5
-    STUB 5
-
-; ---- rooms. Both room banks hold the same loader with their own tables.
+; ---- rooms. Every room bank holds the same loader with their own tables.
     MAC LOADER
         ldx idx             ; room index inside this bank
         lda RoomLo{1},x
@@ -143,6 +124,28 @@ HOMESPOT    = $FFF4+HOME
         sta RowIds+22
         rts
     ENDM
+
+    seg code
+    BANK 0
+    include "logic.asm"
+    STUB 0
+    BANK 1
+    include "kernel.asm"
+    STUB 1
+    BANK 2
+    include "screens.asm"
+    include "savekey.asm"
+    include "music.asm"
+    STUB 2
+    BANK 3
+    STUB 3
+    BANK 4
+LoadRoom4 subroutine
+    LOADER 4
+    include "../gen/rooms4.inc"
+    STUB 4
+    BANK 5
+    STUB 5
 
     BANK 6
 LoadRoom6 subroutine

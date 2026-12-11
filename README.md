@@ -17,9 +17,13 @@ Clear a room of enemies to open the door on its right. The last room of each
 stage is a one on one boss fight; beating the boss gives you its weapon.
 
 - 8 stages, from 2 to 5 rooms plus the boss.
+- Then 5 castle stages (Lava Pit, Space Base, Power Grid, Factory, Frozen
+  Lair). Their bosses are big: the body is part of the room and only a weak
+  point high on it can be hurt, so you have to jump or climb to reach it. They
+  give no weapon.
 - 8 HP. Touching an enemy or its shot costs 1; spikes kill at once.
 - Enemies drawn in a weapon's colour can only be hurt by that weapon.
-- Each boss takes triple damage from the weapon of the stage before it.
+- Each of the 8 stage bosses takes triple damage from the previous stage's weapon.
 - Picking a stage on the title screen gives you the weapons of all earlier ones.
 - With a SaveKey (or AtariVox) in the right port, progress is saved after each boss.
 
@@ -31,7 +35,7 @@ stage is a one on one boss fight; beating the boss gives you its weapon.
 | Jump          | up                           | C (or up)                |
 | Attack        | button                       | B                        |
 | Ladders       | up / down while touching one | d-pad                    |
-| Change weapon | SELECT, or the button of the second controller | same |
+| Change weapon | down + button, SELECT, or the button of the second controller | same |
 
 RESET returns to the title. On the title screen, left / right choose the stage
 and the button starts it.
