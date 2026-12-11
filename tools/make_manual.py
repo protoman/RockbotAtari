@@ -244,13 +244,13 @@ CASTLE = [
     ("Lava Pit", "Super Spinner", "master_spinnister.png",
      "Its core rides up and down the front of the machine."),
     ("Space Base", "Gas Terror", "terror_mask.png",
-     "Hangs overhead; its glowing core drifts from side to side."),
+     "Hangs overhead and drifts from side to side."),
     ("Power Grid", "Heavy Tank", "tank.png",
      "Climb onto the hull to reach the turret."),
     ("Factory", "Wasper", "giant_wasp.png",
-     "Platforms on both sides of its sting; the weak point is high up."),
+     "Platforms on both sides of its sting."),
     ("Frozen Lair", "Dr. Destrin", "dr_destin_mecha.png",
-     "The final machine. Its jaws guard the core, and they only open now and then."),
+     "The final machine."),
 ]
 
 
@@ -273,13 +273,12 @@ def build():
           "masters stand guard over their own corners of the world."),
         P("You are <b>Rockbot</b>, a small purple robot with a big arm cannon. Clear every room, "
           "beat every master, take their weapons and carry the fight to Destrin's castle."),
-        P("Every master you beat leaves you a new weapon. Use them well: each master is weak "
-          "to the weapon of the stage before it.")]), Spacer(1, 4)]
+        P("Every master you beat leaves you a new weapon. Use them well.")]), Spacer(1, 4)]
     s += [P("CONTENTS", H2)]
-    contents = [("Getting started", 3), ("Controls", 3), ("How to play", 4),
-                ("Weapons", 5), ("Armored enemies and weaknesses", 6),
-                ("The eight stages and their masters", 7), ("The castle", 8),
-                ("The minions", 9), ("Saving, tips and credits", 10)]
+    contents = [("Getting started", 3), ("Controls", 3), ("How to play", 4), ("What you will see", 5),
+                ("Weapons", 6), ("Armored enemies", 7),
+                ("The eight stages and their masters", 8), ("The castle", 9),
+                ("The minions", 10), ("Saving, tips and credits", 11)]
     s += [table([[P(n, CELL), P(str(p), CELLB)] for n, p in contents],
                 [W - 2 * M - 40, 40], head=False)]
     s += [Spacer(1, 6), strip(["wasp.png", "rabbit4.jpg", "metools_v2.png", "bat.png"], "minions", 70, 70,
@@ -311,37 +310,48 @@ def build():
     s += [table(rows, [86, 160, 94])]
     s += [Spacer(1, 6), P("<b>Changing weapons.</b> Each press moves to the next weapon you own. "
                           "The color of your robot tells you which one is ready: purple is the plain "
-                          "Rock Buster, and every other weapon has its own color (see page 5). "
+                          "Rock Buster, and every other weapon has its own color (see the Weapons page). "
                           "The second joystick button of a Master System pad cannot be read by an "
                           "unmodified 2600.")]
     s += [PageBreak()]
 
     # --- page 4: how to play
     s += [Banner("How to play"), Spacer(1, 4)]
-    s += [side(ART / "rockbot.png", 100, 150, [
-        P("<b>Rooms and doors.</b> Each stage is a row of rooms followed by a boss room. "
-          "Defeat <b>every enemy</b> in a room and the door on its right side opens. The door can be "
-          "at any height: climb or jump to the ledge beside it and walk in."),
-        P("<b>Energy.</b> You have 8 bars of energy, shown in yellow at the bottom of the screen "
-          "(the boss has a white bar). Touching an enemy or its shot costs one bar and knocks you "
-          "back. Energy <b>carries over</b> from room to room. It refills when a stage begins, when "
-          "you enter a boss room and after you lose a life."),
-        P("<b>Capsules.</b> A defeated enemy sometimes leaves an energy capsule worth 2 bars. "
-          "Walk over it before it fades.")])]
-    s += [P("Hazards", H2)]
+    s += [Pic(ART / "screens/room.png", W - 2 * M, 188, 0),
+          P("A room. The robot starts at the left; enemies wait inside; the gap in the right wall "
+            "is the door.", style("c2", fontSize=7.6, leading=9, alignment=TA_CENTER, spaceBefore=2)),
+          Spacer(1, 2)]
+    s += [P("<b>Rooms and doors.</b> Each stage is a row of rooms followed by a boss room. "
+            "Defeat <b>every enemy</b> in a room and the door on its right side opens. The door can be "
+            "at any height: climb or jump to the ledge beside it and walk in."),
+          P("<b>Energy.</b> You have 8 bars of energy, shown in yellow at the bottom of the screen "
+            "(the boss has a white bar). Touching an enemy or its shot costs one bar and knocks you "
+            "back. Energy <b>carries over</b> from room to room. It refills when a stage begins, when "
+            "you enter a boss room and after you lose a life."),
+          P("<b>Boss rooms.</b> The last room of a stage is a one-on-one fight. Beat the master and you "
+            "win its weapon.")]
+    s += [PageBreak()]
+    s += [Banner("What you will see"), Spacer(1, 4)]
+    icons = [("door", "Door", "Opens when every enemy in the room is defeated. It can be at any height."),
+             ("capsule", "Energy capsule", "Left by a defeated enemy now and then. Walk over it for 2 bars of energy."),
+             ("spikes", "Spikes", "Touch them and you are out at once, whatever your energy."),
+             ("ladder", "Ladder", "Press Up or Down while touching it to climb. The top is a platform."),
+             ("platform", "Thin platform", "Jump up through it from below, then stand on it."),
+             ]
+    rows = [[Pic(ART / f"screens/{k}.png", 82, 56, 0),
+             [P(f"<b>{n}</b>", style("li", fontSize=9.4, leading=11, alignment=0, spaceAfter=1)),
+              P(d, style("ld", fontSize=8.4, leading=10.4, alignment=0, spaceAfter=0))]]
+            for k, n, d in icons]
+    t = Table(rows, colWidths=[92, W - 2 * M - 92])
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                           ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                           ("LINEBELOW", (0, 0), (-1, -2), .5, Color(.7, .7, .7))]))
+    s += [t]
     s += bullets([
-        "<b>Spikes</b> kill at once, whatever your energy.",
-        "<b>Ladders</b>: press Up or Down while touching one to climb. The top of a ladder is a platform.",
-        "<b>Thin platforms</b> can be jumped through from below and stood on from above.",
         "<b>Dashed blocks</b> come and go every two seconds. Wait for them, then cross.",
         "Rooms with several enemies make them <b>flicker</b>: the 2600 can only draw so much at once. "
         "It is normal."])
-    s += [P("Boss rooms", H2),
-          P("The last room of a stage is a one-on-one fight. Beat the master and you win its "
-            "weapon. Watch how it moves, find the gap, and use the weapon it fears."),
-          P("The five castle stages end with <b>big machines</b>. Their body is part of the room, "
-            "and only a weak point high on it can be hurt, so you must jump or climb the "
-            "platforms to reach it. They give no weapon: you just get a <b>STAGE DONE</b> message.")]
+    s += [Spacer(1, 4), strip(["bat.png", "crabby.png", "drone.png", "dolphin.png"], "minions", 70, 74)]
     s += [PageBreak()]
 
     # --- page 5: weapons
@@ -350,27 +360,20 @@ def build():
     for name, col, src, how in WEAPONS:
         rows.append([P(name, CELLB), Swatch(col), P(src, CELL), P(how, CELL)])
     s += [table(rows, [68, 40, 62, 170])]
-    s += [Spacer(1, 6), P("Each of the eight masters takes <b>triple damage</b> from the weapon you win "
-                         "in the stage before it. The Rock Buster is always the weapon of last "
-                         "resort, but you will need patience.")]
+    s += [Spacer(1, 6), P("Every weapon has its uses. Try them all on everything you meet.")]
     s += [Spacer(1, 4), strip(["technobot.png", "apebot.png", "daisiebot.png", "seahorsebot.png"], "bosses", 74, 84)]
     s += [PageBreak()]
 
     # --- page 6: colored enemies, weaknesses
-    s += [Banner("Weaknesses"), Spacer(1, 4)]
+    s += [Banner("Armored enemies"), Spacer(1, 4)]
     s += [P("Some enemies are painted in the color of a weapon. They are <b>armored</b>: the Rock "
             "Buster and every other weapon bounces off them with a metallic <i>clink</i>. Only the "
             "weapon of that color can hurt them. In each stage the armored enemies wear the color "
             "of the <b>previous stage's</b> weapon, so you always have the right tool by the time you meet them.")]
-    rows = [[P("STAGE", HEAD), P("MASTER", HEAD), P("TAKES TRIPLE DAMAGE FROM", HEAD),
-             P("ARMOR COLOR", HEAD)]]
-    prev = None
-    for i, (area, boss, _) in enumerate(STAGES):
-        weak = "-" if i == 0 else WEAPONS[i][0]
-        armor = Swatch(WEAPONS[i][1]) if i else P("none", CELL)
-        rows.append([P(f"{i + 1}. {area}", CELL), P(boss, CELLB), P(weak, CELL), armor])
-    s += [table(rows, [90, 72, 110, 68])]
-    s += [Spacer(1, 6), P("The castle machines have no weakness; every weapon hurts them the same.")]
+    rows = [[P("STAGE", HEAD), P("ARMOR COLOR", HEAD), P("ONLY HURT BY", HEAD)]]
+    for i, (area, boss, _) in enumerate(STAGES[1:], 1):
+        rows.append([P(f"{i + 1}. {area}", CELL), Swatch(WEAPONS[i][1]), P(WEAPONS[i][0], CELLB)])
+    s += [table(rows, [120, 80, 140])]
     s += [P("The five kinds of enemy", H2)]
     rows = [[P("ENEMY", HEAD), P("BEHAVIOR", HEAD)],
             [P("Helmet", CELLB), P("Only vulnerable while its shell is lifted. Shoot it twice.", CELL)],
@@ -385,15 +388,13 @@ def build():
 
     # --- page 7: stages and masters
     s += [Banner("The eight stages"), Spacer(1, 2)]
-    s += [P("Stages can be played in any order from the title screen, but the weapons are "
-            "chosen so that each stage helps with the next one.")]
+    s += [P("Pick a stage on the title screen. The mark above the logo shows the ones you have beaten.")]
     cells = []
     for i, (area, boss, pic) in enumerate(STAGES):
         txt = [P(f"<b>{i + 1}. {area.upper()}</b>", style("x", fontSize=8.2, leading=10, alignment=0,
                                                        spaceAfter=1)),
                P(f"Master: <b>{boss}</b>", SMALL),
-               P(f"Weapon: <b>{WEAPONS[i + 1][0]}</b>", SMALL),
-               P("Weak to: " + (WEAPONS[i][0] if i else "nothing in particular"), SMALL)]
+               P(f"Weapon: <b>{WEAPONS[i + 1][0]}</b>", SMALL)]
         cells.append([Pic(ART / "bosses" / pic, 74, 92), txt])
     rows = [[cells[j][0], cells[j][1], cells[j + 1][0], cells[j + 1][1]] for j in range(0, 8, 2)]
     t = Table(rows, colWidths=[80, 88, 80, 92])
@@ -404,8 +405,7 @@ def build():
     # --- page 8: castle
     s += [Banner("The castle"), Spacer(1, 2)]
     s += [P("Beat the eight masters and Dr. Destrin's castle opens: five more stages, harder and "
-            "taller, with <b>no new weapons</b> to win. Their bosses are huge machines: look for "
-            "the glowing weak point and climb to reach it.")]
+            "taller. Their bosses are huge machines: find the way to reach them.")]
     rows = []
     for i, (area, boss, pic, hint) in enumerate(CASTLE):
         rows.append([Pic(ART / "bosses" / pic, 84, 54),
@@ -418,9 +418,7 @@ def build():
     s += [t, Spacer(1, 2)]
     s += [side(ART / "bosses" / "dr_destrin.png", 76, 100, [
         P("<b>DR. DESTRIN</b>", H2),
-        P("The mind behind the machines. When his giant walker's jaws open, the core inside is "
-          "exposed. Not every weapon can get through while they are shut..."),
-        P("<i>Hint: only the Sonar Wave passes through walls.</i>")])]
+        P("The mind behind the machines, and the last obstacle between you and home.")])]
     s += [PageBreak()]
 
     # --- page 9: minions
@@ -449,7 +447,7 @@ def build():
     s += bullets([
         "Shoot first, walk later: enemies that come to you can be cleared from a safe ledge.",
         "Look for the capsules. After a hard room, a little energy goes a long way.",
-        "A boss that is weak to a weapon falls in a few shots. Try the weapon of the previous stage first.",
+        "Bosses are not all the same. If one weapon is not working, try another.",
         "The Quake runs along the floor, the Sonar goes through walls, the Storm hunts. "
         "Pick the weapon for the room.",
         "Armored enemies are the same color as a weapon: change to it and the clinks turn into hits.",
