@@ -1,7 +1,6 @@
 ; ==============================================================================
-; Bank 0 - main loop and game logic
+; Bank 0 - main loop and game logic (home bank)
 ; ==============================================================================
-    BANK 0
     include "../gen/levels.inc"
 
 ColdStart subroutine
@@ -14,7 +13,7 @@ ColdStart subroutine
     txs
     pha
     bne .clear              ; clears TIA and RAM, leaves SP = $FF
-    FAR 3, SaveLoad         ; cleared = stages beaten (0 without a SaveKey)
+    FAR 2, SaveLoad         ; cleared = stages beaten (0 without a SaveKey)
     jsr EnterTitle
 
 ; ------------------------------------------------------------------ frame loop
@@ -41,7 +40,7 @@ MainLoop subroutine
     cmp #ST_GET
     bne .sfx
 .music
-    FAR 4, MusicTick        ; title theme or weapon fanfare
+    FAR 2, MusicTick        ; title theme or weapon fanfare
     jmp .sounded
 .sfx
     jsr Sound
@@ -50,7 +49,7 @@ MainLoop subroutine
     cmp #ST_PLAY
     bne .waitV
     jsr UpdateEnemies
-    jsr SetupDisplay
+    FAR 1, SetupDisplay
 .waitV
     lda INTIM
     bne .waitV
@@ -72,7 +71,7 @@ MainLoop subroutine
     sta TIM64T
     lda #0
     sta savePend
-    FAR 3, SaveStore
+    FAR 2, SaveStore
 .waitS
     lda INTIM
     bne .waitS
@@ -838,12 +837,8 @@ Shoot subroutine
 .done
     rts
 
-; per weapon: pixels per frame, NUSIZ0 missile width, colour
+; per weapon: pixels per frame
 ShotSpeed:  .byte 3,   2,   4,   2,   3,   3,   4,   2,   3
-ShotWidth:  .byte $10, $30, $20, $30, $30, $20, $20, $30, $10
-WeaponColor:
-    .byte $66, $46, $F6, $5C, $9C, $1C, $8A, $38, $C8
-
 UpdateShots subroutine
     lda sx
     beq .enemy
@@ -921,5 +916,4 @@ RoomExit subroutine
     rts
 
     include "enemies.asm"
-    include "display.asm"
     include "sound.asm"

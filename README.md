@@ -65,15 +65,16 @@ Needs [DASM](https://dasm-assembler.github.io/), Python 3 and `make`.
 | `art/hero.txt`     | the 16 x 16 robot of the title screens                |
 | `tools/gen.py`     | builds playfield tables, rooms, sprites and font      |
 | `tools/emu.py`     | small headless 2600 used by the tests                 |
-| `src/bank0.asm`    | main loop and game logic (+ enemies, display, sound)  |
-| `src/bank1.asm`    | gameplay kernel                                       |
-| `src/bank2.asm`    | title, weapon and ending screens                      |
-| `src/bank3.asm`    | SaveKey                                               |
-| `src/bank4.asm`    | music player                                          |
+| `src/logic.asm`    | bank 0: main loop and game logic (+ enemies, sound)   |
+| `src/kernel.asm`   | bank 1: gameplay kernel (+ display setup)             |
+| `src/screens.asm`  | bank 2: title, weapon and ending screens              |
+| `src/music.asm`    | bank 2: music player                                  |
+| `src/savekey.asm`  | bank 2: SaveKey                                       |
 | `tools/music.py`   | title theme and weapon fanfare, written out as notes  |
 | `src/main.asm`     | bank layout; room data lives in banks 6 and 7         |
 
-Bank 5 is free.
+Banks 3, 4 and 5 are free; bank 3 is reserved for more code. The console may power up in any bank, so all eight
+carry the reset vectors and a stub that switches to bank 0.
 
 ### Kernel
 

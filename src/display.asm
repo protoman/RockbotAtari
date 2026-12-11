@@ -1,5 +1,5 @@
 ; ==============================================================================
-; Gameplay display setup, runs at the end of VBLANK (bank 0)
+; Gameplay display setup, runs at the end of VBLANK (bank 1)
 ; ==============================================================================
 
 ; point a graphics pointer so that line pair y reads the right sprite row
@@ -132,7 +132,7 @@ SetupDisplay subroutine
     jmp .enemyX
 .found
     stx shown
-    jsr RecY
+    jsr RecOfs
     ; graphics
     lda enType,y
     and #$0F
@@ -230,7 +230,7 @@ SetupDisplay subroutine
     lda #8
 .refl
     sta REFP1
-    jsr RecY
+    jsr RecOfs
     lda enX,y
 .enemyX
     ; ---- horizontal positions (A = enemy x)
@@ -279,9 +279,9 @@ SetupDisplay subroutine
     sta hud+2
     ldx #0
     stx hudBK
-    ldy level
-    lda room
-    cmp LevelBossRoom,y
+    lda enRec               ; a boss room has the boss as its first enemy
+    and #$0F
+    cmp #EN_BOSS
     bne .noBoss
     lda #COL_LOST
     sta hudBK
@@ -317,6 +317,20 @@ SetX subroutine
     sta RESP0,x
     rts
 
+; X = enemy index. Y = X*3, the offset into its record.
+RecOfs subroutine
+    stx idx
+    txa
+    asl
+    adc idx
+    tay
+    rts
+
+; per weapon: NUSIZ0 missile width, colour
+ShotWidth:  .byte $10, $30, $20, $30, $30, $20, $20, $30, $10
+WeaponColor:
+    .byte $66, $46, $F6, $5C, $9C, $1C, $8A, $38, $C8
+BossColor:  .byte $46, $2A, $5C, $9A, $1C, $6C, $36, $CA
 WalkFrames:     .byte 1, 0, 2, 0
 PlayerFrameLo:  .byte <SprPlStand, <SprPlRun, <SprPlRun2, <SprPlJump, <SprPlClimb
 PlayerFrameHi:  .byte >SprPlStand, >SprPlRun, >SprPlRun2, >SprPlJump, >SprPlClimb

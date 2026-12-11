@@ -93,6 +93,18 @@ def hazards():
     check("touching an enemy costs 1 HP", e["php"] == hp - 1, e["php"])
 
 
+def boot_any_bank():
+    """Real consoles power up in a random bank."""
+    states = []
+    for bank in range(8):
+        e = Emu()
+        e.bank = bank
+        e.mpu.pc = e.read(0xFFFC) | e.read(0xFFFD) << 8
+        e.run(5)
+        states.append((e.bank, e["state"], e.frames[-1][0]))
+    check("boots from every bank", states == [(0, 0, 262)] * 8, states)
+
+
 def boss_and_save():
     e = start()
     goto(e, 0, 2)
@@ -251,6 +263,7 @@ if __name__ == "__main__":
     controls()
     first_room()
     hazards()
+    boot_any_bank()
     boss_and_save()
     armored()
     stage_select()

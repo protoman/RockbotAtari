@@ -2,7 +2,6 @@
 ; Bank 2 - title, weapon-get and ending screens
 ; 192 lines, timed with TIM64T; text is the 48 pixel two-player trick.
 ; ==============================================================================
-    BANK 2
 
 tPtr    = p0g           ; six pointers, p0g..m1m
 

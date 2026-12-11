@@ -1,5 +1,5 @@
 ; ==============================================================================
-; Bank 1 - gameplay kernel
+; Bank 1 - gameplay kernel and its display setup
 ;
 ; 22 half-rows of 8 lines, 2-line resolution (88 pairs, Y = 87..0). Each
 ; half-row pulls its row id with PLA (SP points into RowIds) and shows that
@@ -14,7 +14,6 @@
 ;    3     ENAM0                 ENABL off (the gap gives the ladder rungs)
 ; Cycle counts are exact: change them only with tools/emu.py --timing.
 ; ==============================================================================
-    BANK 1
 
     MAC PFWRITE         ; PFWRITE reg, table
         lda {2},x
@@ -247,3 +246,5 @@ Theme3:
     THEME $34, $54, $1C
 
     include "../gen/sprites.inc"
+
+    include "display.asm"

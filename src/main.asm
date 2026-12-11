@@ -1,13 +1,13 @@
 ; ==============================================================================
 ; ROCKBOT 2600 - 32K, F4 bankswitching, NTSC
-;   bank 0  main loop and game logic
-;   bank 1  gameplay kernel, playfield row tables, sprites
-;   bank 2  title / weapon-get / ending screens
-;   bank 3  SaveKey
-;   bank 4  title music
+;   bank 0  main loop and game logic (the home bank)
+;   bank 1  gameplay kernel and display setup, row tables, sprites
+;   bank 2  title / weapon-get / ending screens, music, SaveKey
+;   bank 3  free, reserved for more code
+;   bank 4  free
 ;   bank 5  free
-;   bank 6  rooms, stages 5-8
-;   bank 7  rooms, stages 1-4
+;   bank 6  rooms, stages 5-8, and their loader
+;   bank 7  rooms, stages 1-4, and their loader
 ; ==============================================================================
     processor 6502
     include "vcs.inc"
@@ -39,10 +39,13 @@ COL_ENERGY  = $1A       ; player energy bar: yellow
 COL_BOSS    = $0E       ; boss bar: white
 COL_LOST    = $42       ; lost part of both: red
 
-; ---- every bank carries this block at $FFE0
+; ---- every bank carries this block at $FFE0. The 2600 may power up in any bank,
+; so each one has the reset vectors and a stub that switches to the home bank.
 RESET       = $FFE0
 FARCALL     = $FFE6     ; X = bank, farVec = routine (ends with RTS)
 FARJMP      = $FFF0
+HOME        = 0
+HOMESPOT    = $FFF4+HOME
 
     MAC BANK
         org {1} * $1000
@@ -52,11 +55,11 @@ FARJMP      = $FFF0
     MAC STUB
         org {1} * $1000 + $FE0
         rorg $FFE0
-        lda $FFF4
+        lda HOMESPOT
         jmp ColdStart
         lda $FFF4,x
         jsr FARJMP
-        lda $FFF4
+        lda HOMESPOT
         rts
         jmp (farVec)
         org {1} * $1000 + $FFC
@@ -74,15 +77,20 @@ FARJMP      = $FFF0
     ENDM
 
     seg code
-    include "bank0.asm"
+    BANK 0
+    include "logic.asm"
     STUB 0
-    include "bank1.asm"
+    BANK 1
+    include "kernel.asm"
     STUB 1
-    include "bank2.asm"
+    BANK 2
+    include "screens.asm"
+    include "savekey.asm"
+    include "music.asm"
     STUB 2
-    include "bank3.asm"
+    BANK 3
     STUB 3
-    include "bank4.asm"
+    BANK 4
     STUB 4
     BANK 5
     STUB 5

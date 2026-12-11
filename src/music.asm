@@ -1,10 +1,9 @@
 ; ==============================================================================
-; Bank 4 - music (title theme and weapon fanfare), one call per frame
+; Bank 2 - music (title theme and weapon fanfare), one call per frame
 ; Sections of 64 steps (sixteenth notes), 6 frames each = 150 BPM. A step byte
 ; is 0 = hold, 1 = silence, n = sound n-2 of the note tables. The tune is in
 ; tools/music.py.
 ; ==============================================================================
-    BANK 4
 
 ; the room image is unused on the screens that play music
 musTick     = RowIds        ; frames left in this row

@@ -1,5 +1,5 @@
 ; ==============================================================================
-; Bank 3 - SaveKey (24LC256 on the RIGHT port: SDA = pin 3, SCL = pin 4)
+; Bank 2 - SaveKey (24LC256 on the RIGHT port: SDA = pin 3, SCL = pin 4)
 ; I2C primitives from the author's S.A.V.I.O.R. kernel. A line is pulled low by
 ; making its SWACNT bit an output (the SWCHA latch stays 0), released otherwise.
 ;
@@ -7,7 +7,6 @@
 ; $7F40 does not clash with S.A.V.I.O.R. ($7F80/$7FE0). Before a public release
 ; ask for a slot in the AtariVox/SaveKey address list.
 ; ==============================================================================
-    BANK 3
 
 SK_SDA      = $04
 SK_SCL      = $08

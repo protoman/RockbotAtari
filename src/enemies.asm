@@ -271,7 +271,6 @@ BossMask:   .byte 1,   1,   1,   1,   0,   1,   1,   0
 BossHop:    .byte 0,   60,  0,   0,   100, 0,   70,  56
 BossShot:   .byte 80,  130, 90,  50,  120, 60,  65,  48
 BossMode:   .byte 0,   0,   BF_FLY, BF_FLY, 0, BF_TELE, 0, 0
-BossColor:  .byte $46, $2A, $5C, $9A, $1C, $6C, $36, $CA
 
 Boss subroutine
     inc enT,x
