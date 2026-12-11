@@ -414,6 +414,17 @@ PlayerInput subroutine
 .noJump
 
     ; ---- left / right
+    lda pinv
+    cmp #KNOCK
+    bcc .steer
+    lda #BTN_LEFT           ; just hit: pushed away from the way we face
+    ldx pdir
+    beq .push
+    lda #BTN_RIGHT
+.push
+    cmp #0                  ; N flag as below: set for right
+    bne .move
+.steer
     lda buttons
     and #BTN_LEFT|BTN_RIGHT
     bne .move
@@ -422,7 +433,11 @@ PlayerInput subroutine
 .move
     bmi .right
     lda #8
+    ldx pinv
+    cpx #KNOCK
+    bcs .keepL          ; knocked back: keep facing
     sta pdir
+.keepL
     lda px
     sec
     sbc #1
@@ -432,7 +447,11 @@ PlayerInput subroutine
     jmp .probe
 .right
     lda #0
+    ldx pinv
+    cpx #KNOCK
+    bcs .keepR          ; knocked back: keep facing
     sta pdir
+.keepR
     lda px
     clc
     adc #1

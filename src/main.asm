@@ -25,6 +25,11 @@ EN_BEE      = 3
 EN_JUMPER   = 4
 EN_TURRET   = 5
 EN_BOSS     = 6
+EN_PICKUP   = 7         ; energy capsule left by a dead enemy (HP 0)
+EN_BOOM     = 8         ; the explosion of a dead enemy (HP 0)
+BOOM_TIME   = 16
+HEAL        = 2         ; HP per capsule
+KNOCK       = 50        ; pushed back while pinv is at least this (it starts at 60)
 HELMET_OPEN = 64        ; frames closed out of 128
 
     MAC SFXLENGTHS      ; frames per sound effect, in SFX_ order

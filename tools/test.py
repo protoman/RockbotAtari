@@ -258,6 +258,50 @@ def landing():
     check("the pop is short", e["sfxT"] == 0 and e.tia[0x19] == 0, e["sfxT"])
 
 
+def drops_and_hits():
+    def rec(e, i, k):
+        return e.ram[e.sym["enRec"] - 0x80 + 3 * i + k]
+
+    def kill_one(frame_parity):
+        """Shoot the walker of stage 1 room 2 dead; return its slot."""
+        e = start()
+        goto(e, 0, 1)
+        base = e.sym["enRec"] - 0x80
+        i = next(i for i in range(3) if e.ram[base + 3 * i] & 15 == 2)
+        e.ram[e.sym["enHP"] - 0x80 + i] = 1
+        e.ram[base + 3 * i + 1], e.ram[base + 3 * i + 2] = e["px"] + 24, e["py"]
+        e["pinv"] = 200
+        if e["frame"] & 1 != frame_parity:
+            e.frame()
+        e.tap("fire")
+        boom = False
+        for _ in range(60):
+            e["pinv"] = 200
+            e.frame()
+            boom |= rec(e, i, 0) == 8
+        return e, i, boom
+
+    results = [kill_one(p) for p in (0, 1)]
+    check("a dead enemy explodes", all(b for _, _, b in results))
+    kinds = sorted(rec(e, i, 0) for e, i, _ in results)
+    check("some enemies leave a capsule", kinds == [0, 7], kinds)
+    e, i, _ = next(r for r in results if rec(r[0], r[1], 0) == 7)
+    e["php"] = 3
+    base = e.sym["enRec"] - 0x80
+    e.ram[base + 3 * i + 1], e.ram[base + 3 * i + 2] = e["px"], e["py"]
+    e.run(3)
+    check("a capsule heals 2 HP", e["php"] == 5 and rec(e, i, 0) == 0, (e["php"], rec(e, i, 0)))
+
+    e = start()
+    goto(e, 0, 1)
+    kill_all(e)
+    e["px"], e["pdir"] = 60, 0
+    e["pinv"] = 60
+    e.run(30, "right")
+    check("a hit knocks the player back first", e["px"] == 60 - 10 + 20 and e["pdir"] == 0,
+          (e["px"], e["pdir"]))
+
+
 def weapon_switch():
     e = start()
     e["owned"] = 3
@@ -407,6 +451,7 @@ if __name__ == "__main__":
     weapon_switch()
     hit_points()
     landing()
+    drops_and_hits()
     castle()
     kernel_timing()
     fuzz(600 if "all" in sys.argv else 60)

@@ -14,6 +14,14 @@
 
 SetupDisplay subroutine
     ; ---- player graphics
+    lda pdead               ; blowing up
+    beq .living
+    ldx #5
+    cmp #48
+    bcs .frame
+    inx
+    bne .frame
+.living
     lda pstate
     cmp #P_LADDER
     bne .notClimb
@@ -62,10 +70,16 @@ SetupDisplay subroutine
     clc
     adc #8
     tax
+    lda pdead
+    beq .blink
+    cmp #36                 ; gone once the explosion is over
+    bcs .showP
+    bcc .hideP
+.blink
     lda pinv
-    ora pdead
     and #4
     beq .showP
+.hideP
     ldx #0
 .showP
     stx p0m
@@ -107,7 +121,8 @@ SetupDisplay subroutine
     bpl .valid
     ldx #0
 .valid
-    ldy #3
+    lda #3
+    sta tmp
 .pick
     inx
     cpx #3
@@ -116,7 +131,12 @@ SetupDisplay subroutine
 .in
     lda enHP,x
     bne .found
-    dey
+    ldy RecordAt,x          ; explosions and capsules are drawn too
+    lda enType,y
+    and #$0F
+    cmp #EN_PICKUP
+    bcs .found
+    dec tmp
     bne .pick
     ldx #$FF
     stx shown
@@ -139,13 +159,22 @@ SetupDisplay subroutine
     sta tmp                 ; type
     cmp #EN_BOSS
     beq .bossGfx
+    cmp #EN_BOOM
+    bne .notBoom
+    lda enT,x
+    cmp #BOOM_TIME/2
+    bcs .plain
+    lda #10                 ; second half of the explosion
+    sta tmp
+    bne .plain
+.notBoom
     cmp #EN_HELMET
     bne .plain
     lda enT,x
     and #$7F
     cmp #HELMET_OPEN
     bcc .plain
-    lda #7                  ; open helmet
+    lda #9                  ; open helmet
     sta tmp
 .plain
     ldx tmp
@@ -202,6 +231,18 @@ SetupDisplay subroutine
     lda #$20                ; 4 pixel shot
     sta NUSIZ1
     lda enType,y
+    cmp #EN_PICKUP
+    bne .notCapsule
+    lda frame               ; the capsule twinkles
+    and #8
+    ora #$C6
+    bne .tint
+.notCapsule
+    cmp #EN_BOOM
+    bne .armour
+    lda #$2E
+    bne .tint
+.armour
     lsr
     lsr
     lsr
@@ -337,11 +378,12 @@ WeaponColor:
     .byte $66, $46, $F6, $5C, $9C, $1C, $8A, $38, $C8
 BossColor:  .byte $46, $2A, $5C, $9A, $1C, $6C, $36, $CA, $36, $C8, $1E, $FA, $44
 WalkFrames:     .byte 1, 0, 2, 0
-PlayerFrameLo:  .byte <SprPlStand, <SprPlRun, <SprPlRun2, <SprPlJump, <SprPlClimb
-PlayerFrameHi:  .byte >SprPlStand, >SprPlRun, >SprPlRun2, >SprPlJump, >SprPlClimb
-; index = type - 1 (7 = open helmet)
-EnemyGfxLo:     .byte <SprEnHelm, <SprEnWalk, <SprEnBee, <SprEnJump, <SprEnTur, 0, <SprEnHelmO
-EnemyGfxHi:     .byte >SprEnHelm, >SprEnWalk, >SprEnBee, >SprEnJump, >SprEnTur, 0, >SprEnHelmO
+RecordAt:       .byte 0, 3, 6
+PlayerFrameLo:  .byte <SprPlStand, <SprPlRun, <SprPlRun2, <SprPlJump, <SprPlClimb, <SprBoom, <SprBoom2
+PlayerFrameHi:  .byte >SprPlStand, >SprPlRun, >SprPlRun2, >SprPlJump, >SprPlClimb, >SprBoom, >SprBoom2
+; index = type - 1 (9 = open helmet, 10 = late explosion)
+EnemyGfxLo:     .byte <SprEnHelm, <SprEnWalk, <SprEnBee, <SprEnJump, <SprEnTur, 0, <SprPickup, <SprBoom, <SprEnHelmO, <SprBoom2
+EnemyGfxHi:     .byte >SprEnHelm, >SprEnWalk, >SprEnBee, >SprEnJump, >SprEnTur, 0, >SprPickup, >SprBoom, >SprEnHelmO, >SprBoom2
 ThemeLo:        .byte <Theme0, <Theme1, <Theme2, <Theme3, <Theme4
 ThemeHi:        .byte >Theme0, >Theme1, >Theme2, >Theme3, >Theme4
 BarPF2:         .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF

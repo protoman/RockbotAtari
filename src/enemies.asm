@@ -17,7 +17,10 @@ UpdateEnemies subroutine
 .loop
     stx idx
     lda enHP,x
-    beq .next
+    bne .live
+    jsr Remains             ; explosion or capsule
+    jmp .next
+.live
     lda enHurt,x
     beq .noHurt
     dec enHurt,x
@@ -59,6 +62,62 @@ UpdateEnemies subroutine
     dex
     bpl .loop
 .done
+    rts
+
+; slot X with no hit points: run its explosion, let its capsule fall
+Remains subroutine
+    jsr RecY
+    lda enType,y
+    cmp #EN_BOOM
+    beq .boom
+    cmp #EN_PICKUP
+    beq .fall
+.done
+    rts
+.boom
+    dec enT,x
+    bne .done
+    ldx level
+    lda room
+    cmp LevelBossRoom3,x
+    beq .gone
+    lda frame               ; about every other enemy leaves a capsule
+    and #1
+    beq .gone
+    lda #EN_PICKUP
+    sta enType,y
+    ldx idx
+    rts
+.gone
+    lda #0
+    sta enType,y
+    ldx idx
+    rts
+.fall
+    lda enY,y
+    and #3                  ; floors are on multiples of 4
+    bne .drop
+    lda enX,y
+    clc
+    adc #3
+    sta tx
+    sty tmp2
+    lda enY,y
+    clc
+    adc #8
+    jsr AIsFloor
+    php
+    ldy tmp2
+    ldx idx
+    plp
+    bne .done
+.drop
+    lda enY,y
+    clc
+    adc #1
+    sta enY,y
+    cmp #80
+    bcs .gone               ; fell out of the room
     rts
 
 ; ------------------------------------------------------------------ helpers
@@ -508,11 +567,42 @@ Collisions subroutine
 .start
     ldx #2
 .loop
+    jsr RecY
     lda enHP,x
     bne .live
+    lda enType,y
+    cmp #EN_PICKUP
+    bne .skip
+    lda enX,y               ; capsule: |dx| < 7 and |dy| < 8
+    sec
+    sbc px
+    clc
+    adc #6
+    cmp #13
+    bcs .skip
+    lda enY,y
+    sec
+    sbc py
+    clc
+    adc #7
+    cmp #15
+    bcs .skip
+    lda #0
+    sta enType,y
+    lda php
+    clc
+    adc #HEAL
+    cmp #MAX_HP
+    bcc .heal
+    lda #MAX_HP
+.heal
+    sta php
+    lda #SFX_SWAP
+    jsr APlaySfx
+    ldx idx
+.skip
     jmp .next
 .live
-    jsr RecY
     jsr EnemyBox
     ; ---- player shot
     lda sx
@@ -563,7 +653,9 @@ Collisions subroutine
     ldx idx
 .next
     dex
-    bpl .loop
+    bmi .loopDone
+    jmp .loop
+.loopDone
     ; ---- enemy shot
     lda ex
     beq .clear
@@ -612,7 +704,7 @@ Collisions subroutine
     jsr APlaySfx
     ldx level
     lda room
-    cmp LevelBossRoom,x
+    cmp LevelBossRoom3,x
     beq .out
     ldx #0
     ldy doorRow
@@ -683,8 +775,18 @@ HitEnemy subroutine
     sbc #1
 .store
     sta enHP,x
+    bne .hurt
+    lda #EN_BOOM            ; dead: explode where it stood
+    sta enType,y
+    lda #BOOM_TIME
+    sta enT,x
+    lda #0
+    sta enHurt,x
+    beq .sound
+.hurt
     lda #16
     sta enHurt,x
+.sound
     lda #SFX_HIT
     jmp APlaySfx
 .clink

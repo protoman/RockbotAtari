@@ -17,6 +17,7 @@ run: $(ROM)
 	stella -bs F4 $(ROM)
 
 test: $(ROM)
+	python3 tools/crossbank.py
 	python3 tools/test.py
 	python3 tools/reach.py
 

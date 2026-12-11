@@ -33,6 +33,9 @@ InitEnemies subroutine
     rts
     rts
 
+LevelBossRoom3:
+    BOSSROOMS
+
 TypeHP:
     .byte 0, 2, 2, 1, 2, 3, BOSS_HP
 

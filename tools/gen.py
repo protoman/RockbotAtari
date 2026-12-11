@@ -257,6 +257,9 @@ SPRITES = {
     "Boss10":  "..XXXX.. .X....X. X.XXXX.X X.X..X.X X.X..X.X X.XXXX.X .X....X. ..XXXX..",
     "Boss11":  "XXXXXXXX X......X ..XXXX.. XXX..XXX XXX..XXX ..XXXX.. X......X XXXXXXXX",
     "Boss12":  "XX....XX XXXX.XXX ..XXXXX. XXXXXXX. XXXXXXX. ..XXXXX. XXXX.XXX XX....XX",
+    "Pickup":  "........ ........ ..XXXX.. .X.XX.X. .XXXXXX. .X.XX.X. ..XXXX.. ........",
+    "Boom":    "........ ..X..X.. ...XX... .XXXXXX. .XXXXXX. ...XX... ..X..X.. ........",
+    "Boom2":   "X..XX..X .X....X. ........ X..XX..X X..XX..X ........ .X....X. X..XX..X",
     "Boss13":  "..XXXX.. .XXXXXX. XXXXXXXX XX.XX.XX XXXXXXXX .XX..XX. .XXXXXX. .X.XX.X.",
 }
 
@@ -415,6 +418,7 @@ def main():
     txt += f"ROOM_SIZE = {ROOM_SIZE}\n"
     txt += "LevelFirstRoom:\n" + byte_lines(first)
     txt += "LevelBossRoom:\n" + byte_lines([len(lv) - 1 for lv in levels])
+    txt += "    MAC BOSSROOMS\n    .byte " + ",".join(str(len(lv) - 1) for lv in levels) + "\n    ENDM\n"
     (out / "levels.inc").write_text(txt)
 
     txt = "".join(f"Spr{name}:\n" + byte_lines(sprite_bytes(a)) for name, a in SPRITES.items())
