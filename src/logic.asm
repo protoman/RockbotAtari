@@ -48,7 +48,7 @@ MainLoop subroutine
     lda state
     cmp #ST_PLAY
     bne .waitV
-    jsr UpdateEnemies
+    FAR 3, UpdateEnemies
     FAR 1, SetupDisplay
 .waitV
     lda INTIM
@@ -91,7 +91,7 @@ MainLoop subroutine
     bne .waitO
     lsr loaded              ; a room load already used this frame's time
     bcs .waitO
-    jsr Collisions          ; here, not in VBLANK: that is the busier half
+    FAR 3, ActorsOver       ; shots and hits; VBLANK is the busier half
 .waitO
     lda INTIM
     bne .waitO
@@ -324,34 +324,8 @@ StartRoom subroutine
     sta loaded
     lda #P_GROUND
     sta pstate
-    ldx #2
-.en
-    stx idx
-    txa
-    asl
-    adc idx                 ; record offset = 3 * enemy
-    tay
-    lda enType,y
-    and #$0F
-    tay
-    lda TypeHP,y
-    sta enHP,x
-    lda #0
-    sta enHurt,x
-    txa
-    asl
-    asl
-    asl
-    asl                     ; stagger the timers
-    sta enT,x
-    lda #$FF                ; face left
-    sta enDir,x
-    dex
-    bpl .en
+    FAR 3, InitEnemies
     rts
-
-TypeHP:
-    .byte 0, 2, 2, 1, 2, 3, BOSS_HP
 
 ; ------------------------------------------------------------------ play
 Play subroutine
@@ -372,7 +346,6 @@ Play subroutine
 .noInv
     jsr PlayerInput
     jsr PlayerPhysics
-    jsr UpdateShots
     jsr RoomExit
 .done
     rts
@@ -410,7 +383,7 @@ PlayerInput subroutine
     jsr NextWeapon
     jmp .noFire
 .shoot
-    jsr Shoot
+    FAR 3, Shoot
 .noFire
     lda pressed
     and #BTN_JUMP           ; Genesis C: jumps from the ground or a ladder
@@ -842,77 +815,6 @@ IsSpike:
 
     include "../gen/rows_logic.inc"
 
-; ------------------------------------------------------------------ shots
-Shoot subroutine
-    lda sx
-    bne .done
-    ldx weapon
-    lda pdir
-    bne .left
-    lda ShotSpeed,x
-    sta sdx
-    lda px
-    clc
-    adc #8
-    bne .set
-.left
-    lda #0
-    sec
-    sbc ShotSpeed,x
-    sta sdx
-    lda px
-    sec
-    sbc #2
-.set
-    sta sx
-    lda py
-    clc
-    adc #3
-    sta sy
-    lda #SFX_SHOT
-    jmp PlaySfx
-.done
-    rts
-
-; per weapon: pixels per frame
-ShotSpeed:  .byte 3,   2,   4,   2,   3,   3,   4,   2,   3
-UpdateShots subroutine
-    lda sx
-    beq .enemy
-    clc
-    adc sdx
-    sta sx
-    cmp #8
-    bcc .killS
-    cmp #152
-    bcs .killS
-    sta tx
-    lda sy
-    jsr IsWall
-    beq .enemy
-.killS
-    lda #0
-    sta sx
-.enemy
-    lda ex
-    beq .done
-    clc
-    adc edx
-    sta ex
-    cmp #8
-    bcc .killE
-    cmp #152
-    bcs .killE
-    sta tx
-    lda ey
-    jsr IsWall
-    beq .done
-.killE
-    lda #0
-    sta ex
-.done
-    rts
-
 ; ------------------------------------------------------------------ doors
 RoomExit subroutine
     lda doorOpen
@@ -955,5 +857,4 @@ RoomExit subroutine
 .done
     rts
 
-    include "enemies.asm"
     include "sound.asm"

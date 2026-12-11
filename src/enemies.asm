@@ -1,14 +1,6 @@
 ; ==============================================================================
-; Enemies, bosses, collisions (bank 0)
+; Enemies, bosses, collisions (bank 3)
 ; ==============================================================================
-EN_HELMET   = 1
-EN_WALKER   = 2
-EN_BEE      = 3
-EN_JUMPER   = 4
-EN_TURRET   = 5
-EN_BOSS     = 6
-HELMET_OPEN = 64        ; frames closed out of 128
-
 ; X = enemy index. Y = X*3, the offset into its record.
 RecY subroutine
     stx idx
@@ -146,14 +138,14 @@ Walk subroutine
     lda enY,y
     clc
     adc #4
-    jsr IsWall
+    jsr AIsWall
     bne .turn
     ldy tmp2
     lda enY,y
     clc
     adc #8
     ldx idx
-    jsr IsFloor
+    jsr AIsFloor
     beq .turn
     ldy tmp2
     ldx idx
@@ -250,10 +242,10 @@ StepIfFloor subroutine
     lda enY,y
     clc
     adc #4
-    jsr IsWall
+    jsr AIsWall
     bne .no
     lda #80
-    jsr IsFloor
+    jsr AIsFloor
     beq .no
     ldy tmp2
     lda tmp
@@ -617,7 +609,7 @@ Collisions subroutine
     lda #90
     sta timer
     lda #SFX_DOOR
-    jsr PlaySfx
+    jsr APlaySfx
     ldx level
     lda room
     cmp LevelBossRoom,x
@@ -641,10 +633,10 @@ HurtPlayer subroutine
     sta pinv
     dec php
     bne .sfx
-    jmp KillPlayer
+    jmp AKillPlayer
 .sfx
     lda #SFX_HIT
-    jmp PlaySfx
+    jmp APlaySfx
 .done
     rts
 
@@ -694,9 +686,9 @@ HitEnemy subroutine
     lda #16
     sta enHurt,x
     lda #SFX_HIT
-    jmp PlaySfx
+    jmp APlaySfx
 .clink
     lda #SFX_CLINK
-    jmp PlaySfx
+    jmp APlaySfx
 .done
     rts

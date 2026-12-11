@@ -61,7 +61,7 @@ def core_exposed(e, grid):
     e.mpu.sp = 0xFF
     i = e["level"] - 8
     table = lambda name: e.read(e.sym[name] + i)
-    e.bank = 0
+    e.bank = 3
     top, bottom, left, right = map(table, ("CsTop", "CsBottom", "CsLeft", "CsRight"))
     missing = {(x, y) for x in range(left, right + 1, 4) for y in range(top, bottom + 1)}
 

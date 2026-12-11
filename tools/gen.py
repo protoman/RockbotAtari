@@ -388,6 +388,9 @@ def main():
             txt += f"{kind}{i}:\n" + byte_lines([p[i] for p in packed])
     txt += "LadderRows:\n" + byte_lines([r[4] for r in rows.list])
     (out / "rows_logic.inc").write_text(txt)
+    # bank 3 needs its own copy of the wall and floor masks
+    copy = txt[txt.index("Wall0:"):txt.index("Spike0:")]
+    (out / "rows_actors.inc").write_text(copy.replace("Wall", "AWall").replace("Floor", "AFloor"))
 
     # room records, three banks
     for bank, rng in ((7, range(0, FIRST_HIGH_LEVEL)),

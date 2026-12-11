@@ -13,7 +13,7 @@ SFX_LAND    = 7
 SfxAudC:    .byte 4,  12, 8,  4,  12, 8,  4,  6
 SfxFreq:    .byte 8,  18, 8,  2,  20, 4,  12, 6
 SfxStep:    .byte 1,  $FF,2,  0,  $FF,1,  $FF,2
-SfxLen:     .byte 8,  10, 10, 5,  18, 30, 8,  3
+SfxLen:     SFXLENGTHS
 
 PlaySfx subroutine
     sta sfxId

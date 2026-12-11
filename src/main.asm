@@ -3,7 +3,7 @@
 ;   bank 0  main loop and game logic (the home bank)
 ;   bank 1  gameplay kernel and display setup, row tables, sprites
 ;   bank 2  title / weapon-get / ending screens, music, SaveKey
-;   bank 3  free, reserved for more code
+;   bank 3  enemies, bosses, shots and collisions
 ;   bank 4  rooms, castle stages 9-13, and their loader
 ;   bank 5  free
 ;   bank 6  rooms, stages 5-8, and their loader
@@ -18,6 +18,18 @@ ST_TITLE    = 0
 ST_PLAY     = 1
 ST_GET      = 2
 ST_END      = 3
+
+EN_HELMET   = 1
+EN_WALKER   = 2
+EN_BEE      = 3
+EN_JUMPER   = 4
+EN_TURRET   = 5
+EN_BOSS     = 6
+HELMET_OPEN = 64        ; frames closed out of 128
+
+    MAC SFXLENGTHS      ; frames per sound effect, in SFX_ order
+        .byte 8,  10, 10, 5,  18, 30, 8,  3
+    ENDM
 
 ; ---- buttons / pressed bits
 BTN_FIRE    = $01
@@ -138,6 +150,7 @@ HOMESPOT    = $FFF4+HOME
     include "music.asm"
     STUB 2
     BANK 3
+    include "actors.asm"
     STUB 3
     BANK 4
 LoadRoom4 subroutine
