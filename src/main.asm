@@ -4,7 +4,8 @@
 ;   bank 1  gameplay kernel, playfield row tables, sprites
 ;   bank 2  title / weapon-get / ending screens
 ;   bank 3  SaveKey
-;   bank 4,5  free
+;   bank 4  title music
+;   bank 5  free
 ;   bank 6  rooms, stages 5-8
 ;   bank 7  rooms, stages 1-4
 ; ==============================================================================
@@ -78,7 +79,7 @@ FARJMP      = $FFF0
     STUB 2
     include "bank3.asm"
     STUB 3
-    BANK 4
+    include "bank4.asm"
     STUB 4
     BANK 5
     STUB 5

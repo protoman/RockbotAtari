@@ -154,6 +154,22 @@ def stage_select():
           (e["level"], e["owned"]))
 
 
+def music():
+    e = Emu()
+    e.run(3)
+    heard, lengths = set(), set()
+    for f in range(3000):                       # more than one full loop
+        lines, _ = e.frame()
+        lengths.add(lines)
+        heard.add((e.tia[0x15], e.tia[0x17], e.tia[0x16], e.tia[0x18]))
+    check("title music plays", len(heard) > 30, len(heard))
+    check("title keeps 262 lines with music", lengths == {262}, lengths)
+    e.tap("fire")
+    e.run(40)
+    check("music stops in game", e.tia[0x19] == 0 and e.tia[0x1A] == 0,
+          (e.tia[0x19], e.tia[0x1A]))
+
+
 def kernel_timing():
     """The playfield writes must land outside the half being drawn."""
     e = start()
@@ -210,6 +226,7 @@ if __name__ == "__main__":
     boss_and_save()
     armored()
     stage_select()
+    music()
     kernel_timing()
     fuzz(600 if "all" in sys.argv else 60)
     print(f"{len(failed)} failed" if failed else "all passed")

@@ -36,7 +36,13 @@ MainLoop subroutine
     beq .noReset
     jsr EnterTitle
 .noReset
+    lda state
+    bne .sfx
+    FAR 4, MusicTick        ; the title screen plays the theme
+    jmp .sounded
+.sfx
     jsr Sound
+.sounded
     lda state
     cmp #ST_PLAY
     bne .waitV
@@ -199,6 +205,13 @@ EnterTitle subroutine
     sta AUDV0
     sta sfxT
     sta genpad              ; detect the pad again
+    sta AUDV1
+    ldx #6
+.music
+    sta RowIds,x            ; restart the theme (see bank4.asm)
+    dex
+    bpl .music
+    inc RowIds              ; first row on the next frame
     lda cleared             ; preselect the first stage not beaten yet
     cmp #8
     bcc .ok
@@ -231,6 +244,8 @@ WeaponGet subroutine
 
 StartLevel subroutine
     lda #0
+    sta AUDV0               ; stop the music
+    sta AUDV1
     sta room
     lda #ST_PLAY
     sta state

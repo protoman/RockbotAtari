@@ -5,6 +5,12 @@ in 6502 assembly with its own kernel. 32K cartridge (F4 bankswitching), NTSC.
 
 (c) Iuri Fiedoruk
 
+## License
+
+The code, level maps, graphics and music are under the GNU General Public
+License version 2, see [LICENSE](LICENSE). The Rockbot characters belong to
+their authors.
+
 ## The game
 
 Clear a room of enemies to open the door on its right. The last room of each
@@ -62,9 +68,11 @@ Needs [DASM](https://dasm-assembler.github.io/), Python 3 and `make`.
 | `src/bank1.asm`    | gameplay kernel                                       |
 | `src/bank2.asm`    | title, weapon and ending screens                      |
 | `src/bank3.asm`    | SaveKey                                               |
+| `src/bank4.asm`    | title music player                                    |
+| `tools/music.py`   | the title theme, written out as notes                 |
 | `src/main.asm`     | bank layout; room data lives in banks 6 and 7         |
 
-Banks 4 and 5 are free.
+Bank 5 is free.
 
 ### Kernel
 
