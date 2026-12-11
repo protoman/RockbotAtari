@@ -243,6 +243,14 @@ def fanfare():
     check("the walk keeps 262 lines and lasts 45 to 55 seconds",
           lengths == {262} and 2700 < f < 3300, (lengths, f))
     check("the day turns to night during the walk", len(tops) >= 6, len(tops))
+    heard, secs = set(), set()
+    for _ in range(900):                        # 15 s: the tune must loop
+        e.frame()
+        if e.tia[0x1A]:
+            heard.add(e.tia[0x18])
+        secs.add(e.ram[e.sym["RowIds"] - 0x80 + 2])
+    check("the end screen plays its tune", len(heard) > 4 and e["state"] == 3, len(heard))
+    check("the end tune loops", secs == {6}, secs)
     lengths = {e.frame()[0] for _ in range(20)}
     check("ending screen keeps 262 lines", e["state"] == 3 and lengths == {262},
           (e["state"], lengths))

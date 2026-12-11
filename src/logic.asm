@@ -45,6 +45,8 @@ MainLoop subroutine
     cmp #ST_GET
     beq .music
     cmp #ST_WALK
+    beq .music
+    cmp #ST_END
     bne .sfx
 .music
     FAR 2, MusicTick        ; title theme or weapon fanfare
@@ -193,6 +195,12 @@ Overscan subroutine
     cmp #ST_WALK
     bne .ending
     FAR 3, WalkUpdate
+    lda state
+    cmp #ST_END
+    bne .keep
+    lda #MUS_ENDING         ; the walk is over: the end tune
+    jmp StartMusic
+.keep
     rts
 .ending
     ; ending

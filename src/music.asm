@@ -74,8 +74,14 @@ MusicTick subroutine
     sta musSec
     beq .envelope
 .played
-    cmp #MUS_SECTIONS       ; end of the fanfare: stop
-    bcc .envelope
+    cmp #MUS_SECTIONS       ; end of the end tune: loop
+    bne .fan
+    lda #MUS_ENDING
+    sta musSec
+    bne .envelope
+.fan
+    cmp #MUS_ENDING         ; end of the fanfare: stop
+    bne .envelope
     lda #$FF
     sta musSec
 
