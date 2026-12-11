@@ -3,7 +3,7 @@ SRC = $(wildcard src/*.asm src/*.inc)
 
 all: $(ROM)
 
-gen/stamp: tools/gen.py tools/music.py levels/levels.txt
+gen/stamp: tools/gen.py tools/music.py levels/levels.txt art/hero.txt
 	python3 tools/gen.py levels/levels.txt gen
 	python3 tools/music.py gen/music.inc
 	@touch $@

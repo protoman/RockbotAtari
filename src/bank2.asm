@@ -149,10 +149,10 @@ TitleScreen subroutine
     jsr Draw2x
 
     ; ---- the hero
-    ldx #10
+    ldx #4
     jsr Blank
     jsr Hero
-    ldx #14
+    ldx #4
     jsr Blank
     jsr SetupText
     lda #$08
@@ -184,14 +184,14 @@ GetScreen subroutine
     ldy WpnHi,x
     jsr SetText
     jsr Draw2x
-    ldx #30
+    ldx #16
     jsr Blank
     jsr Hero
     jmp ScreenDone
 
 EndScreen subroutine
     jsr SetupText
-    ldx #50
+    ldx #30
     jsr Blank
     lda #$1C
     jsr TextColor
@@ -201,10 +201,10 @@ EndScreen subroutine
     jsr Blank
     TEXT TxThanks
     jsr Draw2x
-    ldx #20
+    ldx #12
     jsr Blank
     jsr Hero
-    ldx #20
+    ldx #8
     jsr Blank
     jsr SetupText
     lda #$08
@@ -245,30 +245,13 @@ SetupText subroutine
     sec
     nop
     lda #52                 ; lands on pixel 55
-    jsr .pos0
+    ldx #0
+    jsr PosPlayer
     lda #60
-    jsr .pos1
+    inx
+    jsr PosPlayer
     sta WSYNC
     sta HMOVE
-    rts
-.pos0
-    ldx #0
-    beq .pos
-.pos1
-    ldx #1
-.pos
-    sta WSYNC
-    sec
-.div
-    sbc #15
-    bcs .div
-    eor #7
-    asl
-    asl
-    asl
-    asl
-    sta HMP0,x
-    sta RESP0,x
     rts
 
 Draw1x subroutine
@@ -301,12 +284,15 @@ ClearText:
     sta GRP1
     rts
 
-; the standing robot, in the current weapon colour, 32 lines
+; the standing robot (art/hero.txt), in the current weapon colour:
+; P0 and P1 side by side, double width, 3 lines a row = 32 x 48 on screen
 Hero subroutine
     lda #0
     sta VDELP0
     sta VDELP1
+    lda #5                  ; double width
     sta NUSIZ0
+    sta NUSIZ1
     ldx weapon
     lda state
     cmp #ST_GET
@@ -315,12 +301,38 @@ Hero subroutine
     inx
 .col
     lda WeaponColor2,x
-    sta COLUP0
+    jsr TextColor
     sta WSYNC
     sec
     nop
-    lda #73                 ; lands on pixel 76
+    lda #61                 ; lands on pixel 64
     ldx #0
+    jsr PosPlayer
+    lda #77
+    inx
+    jsr PosPlayer
+    sta WSYNC
+    sta HMOVE
+    ldx #15
+.l
+    sta WSYNC
+    lda HeroGfxL,x
+    sta GRP0
+    lda HeroGfxR,x
+    sta GRP1
+    sta WSYNC
+    sta WSYNC
+    dex
+    bpl .l
+    sta WSYNC
+    lda #0
+    sta GRP0
+    sta GRP1
+    sta GRP0                ; empties the delayed copy of GRP1 too
+    rts
+
+; coarse and fine position of player X (HMOVE is up to the caller)
+PosPlayer subroutine
     sta WSYNC
     sec
 .div
@@ -331,27 +343,9 @@ Hero subroutine
     asl
     asl
     asl
-    sta HMP0
-    sta RESP0
-    sta WSYNC
-    sta HMOVE
-    ldx #7
-.l
-    lda HeroGfx,x
-    sta WSYNC
-    sta GRP0
-    sta WSYNC
-    sta WSYNC
-    sta WSYNC
-    dex
-    bpl .l
-    sta WSYNC
-    lda #0
-    sta GRP0
+    sta HMP0,x
+    sta RESP0,x
     rts
-
-HeroGfx:
-    .byte $66, $24, $BD, $FF, $3C, $5A, $7E, $3C
 
 WeaponColor2:
     .byte $66, $46, $F6, $5C, $9C, $1C, $8A, $38, $C8
@@ -364,3 +358,4 @@ WpnLo:      .byte <TxWpn1, <TxWpn2, <TxWpn3, <TxWpn4, <TxWpn5, <TxWpn6, <TxWpn7,
 WpnHi:      .byte >TxWpn1, >TxWpn2, >TxWpn3, >TxWpn4, >TxWpn5, >TxWpn6, >TxWpn7, >TxWpn8
 
     include "../gen/text.inc"
+    include "../gen/hero.inc"

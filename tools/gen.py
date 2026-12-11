@@ -305,6 +305,18 @@ def logo_rows():
     return [list(pf_bytes(r[:20])) + list(pf_bytes(r[20:])) for r in pix]
 
 
+def hero_inc(path):
+    """The 16x16 robot of the title screens, as two 8 pixel halves, bottom up."""
+    art = path.read_text().split()
+    if len(art) != 16 or any(len(r) != 16 or set(r) - set("#.") for r in art):
+        sys.exit(f"{path}: 16 rows of 16 characters, # or .")
+    txt = ""
+    for name, x in (("HeroGfxL", 0), ("HeroGfxR", 8)):
+        vals = [int(r[x:x + 8].replace("#", "1").replace(".", "0"), 2) for r in art]
+        txt += f"{name}:\n" + byte_lines(vals[::-1])
+    return txt
+
+
 # ---------------------------------------------------------------- output
 
 
@@ -380,6 +392,7 @@ def main():
                              "LogoPF0R", "LogoPF1R", "LogoPF2R"]):
         txt += f"{reg}:\n" + byte_lines([logo[y][i] for y in range(4, -1, -1)])
     (out / "text.inc").write_text(txt)
+    (out / "hero.inc").write_text(hero_inc(Path(levels_path).parent.parent / "art/hero.txt"))
 
     print(f"gen: {len(levels)} levels, {sum(map(len, recs))} rooms, {n} half rows")
 

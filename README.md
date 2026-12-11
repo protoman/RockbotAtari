@@ -62,6 +62,7 @@ Needs [DASM](https://dasm-assembler.github.io/), Python 3 and `make`.
 | Path               | Contents                                              |
 |--------------------|-------------------------------------------------------|
 | `levels/levels.txt`| every room as a 20 x 11 text map (legend at the top)  |
+| `art/hero.txt`     | the 16 x 16 robot of the title screens                |
 | `tools/gen.py`     | builds playfield tables, rooms, sprites and font      |
 | `tools/emu.py`     | small headless 2600 used by the tests                 |
 | `src/bank0.asm`    | main loop and game logic (+ enemies, display, sound)  |
