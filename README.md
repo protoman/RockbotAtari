@@ -55,6 +55,9 @@ Needs [DASM](https://dasm-assembler.github.io/), Python 3 and `make`.
     make run        # open it in Stella
     make test       # headless tests (needs py65: pip install py65)
 
+`make test` also runs `tools/reach.py`, which plays the jump and ladder code to
+check that every door can be reached (about two minutes).
+
 `python3 tools/test.py all` also runs a long random-input pass over every room.
 
 ## Layout
@@ -64,6 +67,7 @@ Needs [DASM](https://dasm-assembler.github.io/), Python 3 and `make`.
 | `levels/levels.txt`| every room as a 20 x 11 text map (legend at the top)  |
 | `art/hero.txt`     | the 16 x 16 robot of the title screens                |
 | `tools/gen.py`     | builds playfield tables, rooms, sprites and font      |
+| `tools/reach.py`   | checks that every door can be reached                 |
 | `tools/emu.py`     | small headless 2600 used by the tests                 |
 | `src/logic.asm`    | bank 0: main loop and game logic (+ enemies, sound)   |
 | `src/kernel.asm`   | bank 1: gameplay kernel (+ display setup)             |

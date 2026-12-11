@@ -503,12 +503,15 @@ Collisions subroutine
     lda room
     cmp LevelBossRoom,x
     beq .out
-    ldx #3
+    ldx #0
+    ldy doorRow
 .open
     lda openIds,x
-    sta RowIds+16,x
-    dex
-    bpl .open
+    sta.w RowIds,y
+    iny
+    inx
+    cpx #4
+    bne .open
 .out
     rts
 

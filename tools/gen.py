@@ -8,7 +8,7 @@ from pathlib import Path
 
 COLS, ROWS = 20, 11
 HALVES = ROWS * 2
-ROOM_SIZE = 38
+ROOM_SIZE = 39
 MAX_ROWS = 128
 ENEMY_TYPES = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5}
 ARMORED = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5}
@@ -152,6 +152,25 @@ def reachable(rows, targets):
     return [t for t in targets if not stood & {t[1], t[1] + 1, t[1] + 2}]
 
 
+def door_row(grid, boss, where):
+    """Map row of the door's upper half. Boss rooms have none."""
+    cells = [(c, r) for r, line in enumerate(grid) for c, ch in enumerate(line) if ch == "D"]
+    if boss:
+        if cells:
+            sys.exit(f"{where}: a boss room has no door")
+        return 8
+    r = cells[0][1] if cells else 0
+    if cells != [(COLS - 1, r), (COLS - 1, r + 1)] or not 1 <= r <= ROWS - 3:
+        sys.exit(f"{where}: the door is two D, one above the other, in column {COLS}")
+    if grid[r + 2][COLS - 2] not in "#=T":
+        sys.exit(f"{where}: the door needs a platform or wall below its left side")
+    if "#" in (grid[r][COLS - 2], grid[r + 1][COLS - 2]):
+        sys.exit(f"{where}: a wall blocks the left side of the door")
+    if any(grid[y][COLS - 1] not in "#D" for y in range(ROWS - 1)):
+        sys.exit(f"{where}: column {COLS} must be wall apart from the door")
+    return r
+
+
 def build_room(room, rows, level, number):
     grid = room["rows"]
     where = f"level {level+1} room {number+1}"
@@ -181,15 +200,16 @@ def build_room(room, rows, level, number):
         sys.exit(f"{where}: a boss room holds exactly one B")
 
     if not room["boss"]:
-        missing = reachable(grid, [(19, 9)] + [(c, r) for t, c, r in enemies if t & 15 != 3])  # bees come down
+        missing = reachable(grid, [(19, door_row(grid, False, where) + 1)] + [(c, r) for t, c, r in enemies if t & 15 != 3])  # bees come down
         if missing:
             print(f"WARNING {where}: maybe unreachable rows: {missing}")
 
+    door = door_row(grid, room["boss"], where)
     ids, opened = [], []
     for h in range(HALVES):
         line, top = grid[h // 2], h % 2 == 0
         ids.append(rows.get(half_row(line, top, ladder_col, False)))
-        if 16 <= h < 20:
+        if 2 * door <= h < 2 * door + 4:
             opened.append(rows.get(half_row(line, top, ladder_col, True)))
 
     rec = [0 if ladder_col is None else ladder_col * 8, start[0], start[1]]
@@ -199,7 +219,7 @@ def build_room(room, rows, level, number):
             rec += [t, c * 8, r * 8]
         else:
             rec += [0, 0, 0]
-    rec += ids + opened
+    rec += ids + opened + [2 * door]
     assert len(rec) == ROOM_SIZE
     return rec
 

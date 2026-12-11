@@ -18,6 +18,7 @@ run: $(ROM)
 
 test: $(ROM)
 	python3 tools/test.py
+	python3 tools/reach.py
 
 clean:
 	rm -rf gen bin

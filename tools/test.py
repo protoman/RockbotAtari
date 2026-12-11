@@ -70,7 +70,10 @@ def first_room():
         if e["doorOpen"]:
             break
     check("Helmut dies when shot while open", e["doorOpen"] == 1, e["enHP"])
-    for _ in range(300):
+    e.run(200, "right")                 # the door is above a ledge here
+    check("a raised door is closed off from the floor", e["room"] == 0, e["px"])
+    e["px"], e["py"], e["pstate"] = 130, 56, 1      # on the ledge
+    for _ in range(100):
         e.frame("right")
         if e["room"] == 1:
             break

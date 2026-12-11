@@ -61,6 +61,7 @@ enHurt      ds 3        ; flash / boss invulnerability frames
 jclk        ds 1
 shown       ds 1        ; enemy drawn this frame ($FF none)
 doorOpen    ds 1
+doorRow     ds 1        ; half row of the door's top
 loaded      ds 1        ; a room was copied in this frame: skip collisions
 
 ; ---- HUD bar bytes and sound

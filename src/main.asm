@@ -135,6 +135,9 @@ HOMESPOT    = $FFF4+HOME
         inx
         cpx #4
         bne .open
+        iny
+        lda (tmp),y
+        sta doorRow
         stx RowIds+22       ; any value would do, 0 ends the kernel
         lda #0
         sta RowIds+22
