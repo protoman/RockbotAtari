@@ -802,6 +802,15 @@ HitEnemy subroutine
     bne .one
     lda enHurt,x
     bne .done
+    lda level               ; the last boss only takes hits with its mouth open,
+    cmp #LEVEL_COUNT-1      ; except from the sonar, which goes through walls
+    bne .exposed
+    lda weapon
+    cmp #W_SONAR
+    beq .exposed
+    lda jclk
+    beq .clink
+.exposed
     lda level               ; weak to the previous stage's weapon
     beq .one
     cmp #FIRST_CASTLE

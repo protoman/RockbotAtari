@@ -484,6 +484,25 @@ def castle():
     check("the castle follows the eighth stage", (e["level"], e["state"]) == (8, 1),
           (e["level"], e["state"]))
 
+    hp = {}
+    cases = [(0, w) for w in range(9)] + [(1, 0)]    # mouth closed with each weapon, open
+    for shut, weapon in cases:
+        e = start()
+        goto(e, 12, 5)
+        e["weapon"] = weapon
+        while e["jclk"] != shut:
+            e["pinv"] = 200
+            e.frame()
+        before = e["enHP"]
+        for f in range(60):
+            e.ram[e.sym["enT"] - 0x80 + 1] = 1  # hold the shutter
+            e["pinv"], e["py"], e["vy"], e["pstate"], e["px"] = 200, e["enY"], 0, 1, 40
+            e.frame(*(("fire",) if f % 8 == 0 else ()))
+        hp[shut, weapon] = before - e["enHP"]
+    check("closed, the last boss is hurt by the sonar only",
+          all((hp[0, w] > 0) == (w == 4) for w in range(9)), hp)
+    check("open, the last boss is hurt", hp[1, 0] > 0, hp)
+
     e = start()
     goto(e, 8, 3)                               # Super Spinner
     check("castle boss has 16 HP", e["enHP"] == 16, e["enHP"])
