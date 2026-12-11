@@ -28,7 +28,7 @@ stage is a one on one boss fight; beating the boss gives you its weapon.
   ground through enemies, the petals weave, the sonar passes walls, the storm
   steers to an enemy, the star returns like a boomerang, dynamite blasts
   everything nearby and the chain is short but strong.
-- After the last boss the robot walks home along a pier while the day turns to night,
+- After the last boss the robot walks home along a pier (about 50 seconds) while the day turns to night,
   with three layers scrolling at their own speeds; fire skips it.
 - Each stage has its own bass line; sound effects have the other channel.
 - A killed enemy sometimes leaves a capsule worth 2 HP.

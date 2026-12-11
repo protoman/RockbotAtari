@@ -22,6 +22,12 @@ wOff        = m0m       ; 24 * phase of the day
 wFr         = m0m+1     ; low byte of this step's hero frame
 wT          = m1m       ; steps walked
 wX          = m1m+1     ; hero x
+; frames left until each layer, and the hero, move on (free during the ending)
+cStep       = jclk
+cSky        = sy
+cWave       = sdx
+cLamp       = ey
+cDeck       = edx
 
 ; offsets from RowIds of the twelve rows (zero row last)
 R_SKY       = 8         ; stars, stars, three clouds: contiguous
@@ -29,7 +35,12 @@ R_WAVE      = 23
 R_LAMP      = enRec-RowIds
 R_RAIL      = R_LAMP+9
 R_ZERO      = R_LAMP+18
-WALK_END    = 127       ; steps in the walk
+WALK_END    = 127       ; steps in the walk, a pixel each
+STEP_FRAMES = 24        ; frames per step: the walk takes about 51 seconds
+SKY_FRAMES  = 91        ; the layers' speeds, the nearer the faster
+WAVE_FRAMES = 23
+LAMP_FRAMES = 11
+DECK_FRAMES = 6
 
 WalkInit subroutine
     ldx #17
@@ -44,6 +55,12 @@ WalkInit subroutine
     sta enRec,x
     dex
     bpl .low
+    lda #1
+    sta cStep
+    sta cSky
+    sta cWave
+    sta cLamp
+    sta cDeck
     lda #0
     sta enRec+18
     sta enRec+19
@@ -57,13 +74,15 @@ WalkInit subroutine
 
 ; once a frame, in the overscan
 WalkUpdate subroutine
-    lda frame
-    and #7
+    dec cStep
     bne .still
+    lda #STEP_FRAMES
+    sta cStep
     dec wX
     inc wT
 .still
     lda frame               ; legs: run, stand, run, stand
+    lsr
     lsr
     lsr
     lsr
@@ -87,30 +106,34 @@ WalkUpdate subroutine
     clc
     adc tmp
     sta wOff                ; 24 * phase
-    lda frame
-    and #63
+    dec cSky
     bne .noSky
+    lda #SKY_FRAMES
+    sta cSky
     ldx #R_SKY
     ldy #5
     jsr WalkRot
 .noSky
-    lda frame
-    and #15
+    dec cWave
     bne .noWave
+    lda #WAVE_FRAMES
+    sta cWave
     ldx #R_WAVE
     ldy #1
     jsr WalkRot
 .noWave
-    lda frame
-    and #7
+    dec cLamp
     bne .noLamp
+    lda #LAMP_FRAMES
+    sta cLamp
     ldx #R_LAMP
     ldy #3
     jsr WalkRot
 .noLamp
-    lda frame
-    and #3
+    dec cDeck
     bne .noDeck
+    lda #DECK_FRAMES
+    sta cDeck
     ldx #R_RAIL
     ldy #3
     jsr WalkRot

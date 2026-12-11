@@ -233,15 +233,15 @@ def fanfare():
     e.tap("fire")
     check("the ending starts with the walk", e["state"] == 4, e["state"])
     lengths, tops, xs = set(), set(), []
-    for f in range(1100):
+    for f in range(3400):
         lengths.add(e.frame()[0])
         if e["state"] != 4:
             break
         if f % 40 == 0:
             tops.add(e.tia[0x09])               # COLUBK of the last band: the sea
             xs.append(e["wX"] if "wX" in e.sym else 0)
-    check("the walk keeps 262 lines and lasts 15 to 20 seconds",
-          lengths == {262} and 900 < f < 1100, (lengths, f))
+    check("the walk keeps 262 lines and lasts 45 to 55 seconds",
+          lengths == {262} and 2700 < f < 3300, (lengths, f))
     check("the day turns to night during the walk", len(tops) >= 6, len(tops))
     lengths = {e.frame()[0] for _ in range(20)}
     check("ending screen keeps 262 lines", e["state"] == 3 and lengths == {262},
