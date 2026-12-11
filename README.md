@@ -80,7 +80,8 @@ Bank 5 is free.
 22 rows of 8 lines at two line resolution, with an asymmetric playfield whose
 rows are pulled from RAM with `PLA`. Player 0 is the robot, player 1 the
 enemies (multiplexed, so rooms with several of them flicker), the missiles are
-the two shots and the ball draws the ladder. The health bars sit below.
+the two shots and the ball draws the ladder. The energy bars sit below: what is
+left in yellow (boss: white), what is lost in red.
 
 Change room layouts in `levels/levels.txt`; the generator checks sizes, enemy
 counts and (roughly) that every room can be finished.

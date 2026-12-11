@@ -136,12 +136,14 @@ GameKernel subroutine
     jmp .row
 
 ; ------------------------------------------------------------------ HUD
-; 15 lines: player bar on the left, boss bar on the right (score mode colours)
+; 15 lines: player energy bar, then the boss bar. Each is 64 pixels, centred:
+; what is left is playfield (COLUPF), what is lost shows the background, which
+; is switched on at pixel 48 and off again at pixel 112.
 KernelEnd subroutine
     ldx spSave
     txs
     lda #0
-    sta WSYNC
+    sta WSYNC               ; line 1
     sta GRP0
     sta GRP1
     sta ENAM0
@@ -151,40 +153,57 @@ KernelEnd subroutine
     sta PF1
     sta PF2
     sta REFP0
-    lda #$02                ; score mode: left = COLUP0, right = COLUP1
-    sta CTRLPF
-    lda #$44
-    sta COLUP1
+    sta CTRLPF              ; no score mode, no reflection
+    lda #COL_ENERGY
+    sta COLUPF
+    lda #COL_LOST
+    sta tmp
+    sta WSYNC               ; line 2
+    ldx #0
+    jsr HudBar              ; lines 3-8
+    lda #COL_BOSS
+    sta COLUPF
+    lda hudBK               ; 0 outside the boss room: no bar at all
+    sta tmp
+    ldx #3
+    sta WSYNC               ; line 9: the gap between the bars is 2 lines
+    jsr HudBar              ; lines 10-15
+    rts
+
+; five lines of one bar. X = offset into hud (PF2 left, PF0 right, PF1 right),
+; tmp = colour of the lost part. The cycle counts place every write.
+HudBar subroutine
+    ldy #5
+.line
     sta WSYNC
-    sta WSYNC
-    sta WSYNC
-    ldy #8
-.bar
-    sta WSYNC
-    lda hud
-    sta PF1
-    lda hud+1
-    sta PF2
-    ldx #4
-.wait
-    dex
-    bne .wait
+    lda #0                  ; 2
+    sta PF0                 ; 5
+    sta PF1                 ; 8
+    lda hud,x               ; 12
+    sta PF2                 ; 15, left half: pixels 48-79
+    lda hud+1,x             ; 19
     nop
     nop
     nop
-    lda hud+2
-    sta PF1
-    lda hud+3
+    nop                     ; 27
+    sta PF0                 ; 30, right half: pixels 80-95
+    lda tmp                 ; 33
+    bit tmp                 ; 36
+    sta COLUBK              ; 39, pixel 49
+    lda hud+2,x             ; 43
+    sta PF1                 ; 46, right half: pixels 96-111
+    lda #0                  ; 48
+    nop                     ; 50
+    sta PF2                 ; 53
     nop
-    sta PF2
+    nop                     ; 57
+    sta COLUBK              ; 60, pixel 112
     dey
-    bne .bar
+    bne .line
     sta WSYNC
-    lda #0
-    sta PF1
-    sta PF2
-    sta WSYNC
-    sta WSYNC
+    sty PF0
+    sty PF1
+    sty PF2
     rts
 
 ; ------------------------------------------------------------------ data

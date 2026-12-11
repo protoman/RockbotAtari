@@ -64,7 +64,8 @@ doorOpen    ds 1
 loaded      ds 1        ; a room was copied in this frame: skip collisions
 
 ; ---- HUD bar bytes and sound
-hud         ds 4
+hud         ds 6        ; PF2, PF0, PF1 of the player bar, then the boss bar
+hudBK       ds 1        ; lost-part colour of the boss bar, 0 = hidden
 sfxId       ds 1
 sfxT        ds 1
 

@@ -267,25 +267,32 @@ SetupDisplay subroutine
     sta colPtr+1
     lda #$30                ; 8 pixel ball (ladder), playfield not reflected
     sta CTRLPF
-    ldx php
-    lda BarPF1,x
-    sta hud
+    ; energy bars: n = 0..16 playfield pixels lit
+    lda php
+    asl
+    tax
     lda BarPF2,x
+    sta hud
+    lda BarPF0,x
     sta hud+1
+    lda BarPF1,x
+    sta hud+2
     ldx #0
+    stx hudBK
     ldy level
     lda room
     cmp LevelBossRoom,y
     bne .noBoss
-    lda enHP
-    lsr
-    adc #0                  ; boss HP 16 shown on 8 segments, rounding up
-    tax
+    lda #COL_LOST
+    sta hudBK
+    ldx enHP                ; boss: 16 HP, one pixel each
 .noBoss
-    lda BarPF1,x
-    sta hud+2
     lda BarPF2,x
     sta hud+3
+    lda BarPF0,x
+    sta hud+4
+    lda BarPF1,x
+    sta hud+5
     rts
 
 ; A = x (0..159), X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 ball)
@@ -318,5 +325,6 @@ EnemyGfxLo:     .byte <SprEnHelm, <SprEnWalk, <SprEnBee, <SprEnJump, <SprEnTur, 
 EnemyGfxHi:     .byte >SprEnHelm, >SprEnWalk, >SprEnBee, >SprEnJump, >SprEnTur, 0, >SprEnHelmO
 ThemeLo:        .byte <Theme0, <Theme1, <Theme2, <Theme3
 ThemeHi:        .byte >Theme0, >Theme1, >Theme2, >Theme3
-BarPF1:         .byte $00,$80,$A0,$A8,$AA,$AA,$AA,$AA,$AA
-BarPF2:         .byte $00,$00,$00,$00,$00,$01,$05,$15,$55
+BarPF2:         .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+BarPF0:         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$10,$30,$70,$F0,$F0,$F0,$F0,$F0
+BarPF1:         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$80,$C0,$E0,$F0

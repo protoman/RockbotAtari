@@ -35,6 +35,9 @@ P_LADDER    = 2
 
 MAX_HP      = 8
 BOSS_HP     = 16
+COL_ENERGY  = $1A       ; player energy bar: yellow
+COL_BOSS    = $0E       ; boss bar: white
+COL_LOST    = $42       ; lost part of both: red
 
 ; ---- every bank carries this block at $FFE0
 RESET       = $FFE0
