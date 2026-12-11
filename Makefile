@@ -1,0 +1,22 @@
+ROM = bin/rockbot.bin
+SRC = $(wildcard src/*.asm src/*.inc)
+
+all: $(ROM)
+
+gen/stamp: tools/gen.py levels/levels.txt
+	python3 tools/gen.py levels/levels.txt gen
+	@touch $@
+
+$(ROM): $(SRC) gen/stamp
+	@mkdir -p bin
+	cd src && dasm main.asm -f3 -o../$(ROM) -l../bin/rockbot.lst -s../bin/rockbot.sym
+	@test `stat -c %s $(ROM)` -eq 32768 || { echo "ROM is not 32K"; exit 1; }
+
+run: $(ROM)
+	stella -bs F4 $(ROM)
+
+test: $(ROM)
+	python3 tools/test.py
+
+clean:
+	rm -rf gen bin

@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""Generate the ROM data: playfield rows, room records, sprites and text.
+
+usage: gen.py <levels.txt> <out dir>
+"""
+import sys
+from pathlib import Path
+
+COLS, ROWS = 20, 11
+HALVES = ROWS * 2
+ROOM_SIZE = 38
+MAX_ROWS = 128
+ENEMY_TYPES = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5}
+ARMORED = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5}
+BOSS = 6
+FIRST_HIGH_LEVEL = 4        # levels 5-8 live in bank 6, levels 1-4 in bank 7
+
+# ---------------------------------------------------------------- level text
+
+
+def parse(path):
+    levels, room = [], None
+    for ln, line in enumerate(Path(path).read_text().splitlines(), 1):
+        line = line.rstrip()
+        if not line or line.startswith(";"):
+            continue
+        if line.startswith("level"):
+            levels.append([])
+        elif line in ("room", "boss"):
+            room = {"boss": line == "boss", "rows": [], "line": ln}
+            levels[-1].append(room)
+        else:
+            if len(line) != COLS:
+                sys.exit(f"{path}:{ln}: row must have {COLS} columns")
+            room["rows"].append(line)
+    for i, lv in enumerate(levels):
+        for j, r in enumerate(lv):
+            if len(r["rows"]) != ROWS:
+                sys.exit(f"level {i+1} room {j+1}: needs {ROWS} rows")
+            if r["boss"] != (j == len(lv) - 1):
+                sys.exit(f"level {i+1}: the boss room must be the last one")
+    return levels
+
+
+# ---------------------------------------------------------------- half rows
+
+
+def half_row(cells, top, ladder_col, opened):
+    """One 8-line strip: (40 playfield pixels, wall, floor, spike, ladder)."""
+    pix, wall, floor, spike, ladder = [], [], [], [], 0
+    for c, ch in enumerate(cells):
+        if ch == "D" and opened:
+            ch = "."
+        w = f = s = 0
+        p = (0, 0)
+        if ch == "#":
+            p, w, f = (1, 1), 1, 1
+        elif ch in "=T":
+            if top:
+                p, f = (1, 1), 1
+        elif ch == "^":
+            p = (1, 0) if top else (1, 1)
+            s = 1
+        elif ch == "D":
+            p, w, f = ((1, 1) if top else (0, 1)), 1, 1
+        if ch in "HT":
+            ladder = 1
+        pix += p
+        wall.append(w)
+        floor.append(f)
+        spike.append(s)
+    return (tuple(pix), tuple(wall), tuple(floor), tuple(spike), ladder)
+
+
+def pf_bytes(pix20):
+    """20 playfield pixels (left to right) -> PF0, PF1, PF2."""
+    pf0 = sum(pix20[i] << (4 + i) for i in range(4))
+    pf1 = sum(pix20[4 + i] << (7 - i) for i in range(8))
+    pf2 = sum(pix20[12 + i] << i for i in range(8))
+    return pf0, pf1, pf2
+
+
+def col_bytes(bits):
+    out = [0, 0, 0]
+    for c, b in enumerate(bits):
+        if b:
+            out[c >> 3] |= 0x80 >> (c & 7)
+    return out
+
+
+class Rows:
+    def __init__(self):
+        blank = (tuple([0] * 40), (0,) * 20, (0,) * 20, (0,) * 20, 0)
+        self.list = [blank]          # id 0 = kernel terminator, never reused
+        self.index = {}
+
+    def get(self, row):
+        if row not in self.index:
+            self.index[row] = len(self.list)
+            self.list.append(row)
+        return self.index[row]
+
+
+# ---------------------------------------------------------------- rooms
+
+
+def reachable(rows, targets):
+    """Coarse jump/fall/climb search over standing cells (design aid)."""
+    def ch(c, r):
+        if not (0 <= c < COLS and 0 <= r < ROWS):
+            return "#"
+        return rows[r][c]
+
+    def solid(c, r):
+        return ch(c, r) == "#"
+
+    def stand(c, r):
+        if solid(c, r) or ch(c, r) == "^":
+            return False
+        return ch(c, r + 1) in "#=THD" or ch(c, r) in "HT"
+
+    start = next((c, r) for r in range(ROWS) for c in range(COLS)
+                 if rows[r][c] == "P")
+    seen, todo = {start}, [start]
+    while todo:
+        c, r = todo.pop()
+        nxt = []
+        if ch(c, r) in "HT" or ch(c, r + 1) in "HT":
+            nxt += [(c, r - 1), (c, r + 1)]
+        for up in (0, 1, 2):                      # rows risen before drifting
+            if any(solid(c, r - k) for k in range(1, up + 1)):
+                break
+            for d in (-1, 1):
+                for dist in range(1, 5):
+                    x = c + d * dist
+                    if solid(x, r - up):
+                        break
+                    y = r - up
+                    while y < ROWS and not stand(x, y) and ch(x, y) != "^" \
+                            and not solid(x, y):
+                        y += 1
+                    if y < ROWS and stand(x, y):
+                        nxt.append((x, y))
+        for p in nxt:
+            if p not in seen and (stand(*p) or ch(*p) in "HT."):
+                if stand(*p) or ch(c, r) in "HT":
+                    seen.add(p)
+                    todo.append(p)
+    # hittable: the player stands on the target's row, or up to 2 rows below it
+    # (a jump-shot reaches that high)
+    stood = {r for _, r in seen}
+    return [t for t in targets if not stood & {t[1], t[1] + 1, t[1] + 2}]
+
+
+def build_room(room, rows, level, number):
+    grid = room["rows"]
+    where = f"level {level+1} room {number+1}"
+    ladders = {c for r in grid for c, ch in enumerate(r) if ch in "HT"}
+    if len(ladders) > 1:
+        sys.exit(f"{where}: only one ladder column per room")
+    ladder_col = ladders.pop() if ladders else None
+
+    start, enemies = None, []
+    for r, line in enumerate(grid):
+        for c, ch in enumerate(line):
+            if ch == "P":
+                start = (c * 8, r * 8)
+            elif ch in ENEMY_TYPES:
+                enemies.append((ENEMY_TYPES[ch], c, r))
+            elif ch in ARMORED:
+                if level == 0:
+                    sys.exit(f"{where}: stage 1 cannot have armored enemies")
+                enemies.append((ARMORED[ch] | (level << 4), c, r))
+            elif ch == "B":
+                enemies.append((BOSS, c, r))
+    if start is None:
+        sys.exit(f"{where}: no P")
+    if len(enemies) > 3:
+        sys.exit(f"{where}: more than 3 enemies")
+    if room["boss"] and [e[0] for e in enemies] != [BOSS]:
+        sys.exit(f"{where}: a boss room holds exactly one B")
+
+    if not room["boss"]:
+        missing = reachable(grid, [(19, 9)] + [(c, r) for t, c, r in enemies if t & 15 != 3])  # bees come down
+        if missing:
+            print(f"WARNING {where}: maybe unreachable rows: {missing}")
+
+    ids, opened = [], []
+    for h in range(HALVES):
+        line, top = grid[h // 2], h % 2 == 0
+        ids.append(rows.get(half_row(line, top, ladder_col, False)))
+        if 16 <= h < 20:
+            opened.append(rows.get(half_row(line, top, ladder_col, True)))
+
+    rec = [0 if ladder_col is None else ladder_col * 8, start[0], start[1]]
+    for i in range(3):
+        if i < len(enemies):
+            t, c, r = enemies[i]
+            rec += [t, c * 8, r * 8]
+        else:
+            rec += [0, 0, 0]
+    rec += ids + opened
+    assert len(rec) == ROOM_SIZE
+    return rec
+
+
+# ---------------------------------------------------------------- sprites
+
+SPRITES = {
+    "PlStand": "..XXXX.. .XXXXXX. .X.XX.X. ..XXXX.. XXXXXXXX X.XXXX.X ..X..X.. .XX..XX.",
+    "PlRun":   "..XXXX.. .XXXXXX. .XX.X.X. ..XXXX.. .XXXXXXX X.XXXX.. ..XX.XX. .XX...XX",
+    "PlRun2":  "..XXXX.. .XXXXXX. .XX.X.X. ..XXXX.. ..XXXX.. ..XXXXX. ...XX... ...XXX..",
+    "PlJump":  "..XXXX.. .XXXXXXX .X.XX.XX X.XXXX.. XXXXXXX. ..XXXXX. .XX...XX XX......",
+    "PlClimb": "..XXXX.X .XXXXXXX .XXXXXXX XXXXXX.. X.XXXX.. ..XXXX.. ..X..XX. ..XX....",
+    "EnHelm":  "........ ........ ..XXXX.. .XXXXXX. XXXXXXXX XXXXXXXX XXXXXXXX .XX..XX.",
+    "EnHelmO": "..XXXX.. .XXXXXX. XXXXXXXX ........ .XX..XX. .X.XX.X. ..XXXX.. .XX..XX.",
+    "EnWalk":  "..XXXX.. .X.XX.X. .XXXXXX. ..X..X.. .XXXXXX. XXXXXXXX ..X..X.. .XX..XX.",
+    "EnBee":   "XX....XX XXX..XXX .XXXXXX. ..X..X.. ..XXXX.. ..X..X.. ..XXXX.. ...XX...",
+    "EnJump":  "...XX... ..XXXX.. .X.XX.X. XXXXXXXX XXXXXXXX .X....X. X......X XX....XX",
+    "EnTur":   "........ ..XXXX.. .XXXXXX. XXX..XXX .XXXXXX. ..XXXX.. .XXXXXX. XXXXXXXX",
+    # bosses, drawn double width: Milonga, Ape, Daisie, Seahorse, Mummy, Mage,
+    # Dynamite, Spike
+    "Boss1":   "..XXXX.. .X.XX.X. XXXXXXXX X.XXXX.X X.X..X.X ..XXXX.. ..X..X.. .XX..XX.",
+    "Boss2":   "..XXXX.. XXX..XXX X.XXXX.X XXXXXXXX XXX..XXX XX.XX.XX XX....XX XXX..XXX",
+    "Boss3":   ".X.XX.X. XXXXXXXX XX.XX.XX .XXXXXX. XXX..XXX ...XX... .XXXXXX. XX.XX.XX",
+    "Boss4":   "..XXX... .XX.XX.. XXXXXX.. ...XXXX. ..XXXXXX .XXXXX.. .XX..... ..XXXX..",
+    "Boss5":   "..XXXX.. .X....X. .XXXXXX. XXX.XXXX ..XXXX.. XXXX.XXX .XX..X.. XXX..XXX",
+    "Boss6":   "...XX... ..XXXX.. .XXXXXX. XXXXXXXX ..X..X.. .XXXXXX. XXXXXXXX XXXXXXXX",
+    "Boss7":   "....X.X. .....X.. ..XXXX.. .X.XX.X. XXXXXXXX X.XXXX.X ..X..X.. .XX..XX.",
+    "Boss8":   "X..XX..X .X.XX.X. ..XXXX.. XXX..XXX XXXXXXXX ..XXXX.. .XX..XX. X.X..X.X",
+}
+
+
+def sprite_bytes(art):
+    rows = art.split()
+    assert len(rows) == 8 and all(len(r) == 8 for r in rows), art
+    return [int(r.replace("X", "1").replace(".", "0"), 2) for r in reversed(rows)]
+
+
+# ---------------------------------------------------------------- 3x5 font
+
+FONT = {
+    " ": "... ... ... ... ...", "A": ".X. X.X XXX X.X X.X", "B": "XX. X.X XX. X.X XX.",
+    "C": ".XX X.. X.. X.. .XX", "D": "XX. X.X X.X X.X XX.", "E": "XXX X.. XX. X.. XXX",
+    "F": "XXX X.. XX. X.. X..", "G": ".XX X.. X.X X.X .XX", "H": "X.X X.X XXX X.X X.X",
+    "I": "XXX .X. .X. .X. XXX", "J": "..X ..X ..X X.X .X.", "K": "X.X X.X XX. X.X X.X",
+    "L": "X.. X.. X.. X.. XXX", "M": "X.X XXX XXX X.X X.X", "N": "XX. X.X X.X X.X X.X",
+    "O": ".X. X.X X.X X.X .X.", "P": "XX. X.X XX. X.. X..", "Q": ".X. X.X X.X XXX .XX",
+    "R": "XX. X.X XX. X.X X.X", "S": ".XX X.. .X. ..X XX.", "T": "XXX .X. .X. .X. .X.",
+    "U": "X.X X.X X.X X.X XXX", "V": "X.X X.X X.X X.X .X.", "W": "X.X X.X XXX XXX X.X",
+    "X": "X.X X.X .X. X.X X.X", "Y": "X.X X.X .X. .X. .X.", "Z": "XXX ..X .X. X.. XXX",
+    "0": "XXX X.X X.X X.X XXX", "1": ".X. XX. .X. .X. XXX", "2": "XX. ..X .X. X.. XXX",
+    "3": "XX. ..X .X. ..X XX.", "4": "X.X X.X XXX ..X ..X", "5": "XXX X.. XX. ..X XX.",
+    "6": ".XX X.. XXX X.X XXX", "7": "XXX ..X .X. .X. .X.", "8": "XXX X.X XXX X.X XXX",
+    "9": "XXX X.X XXX ..X XX.", "(": ".X. X.. X.. X.. .X.", ")": ".X. ..X ..X ..X .X.",
+    "-": "... ... XXX ... ...", "!": ".X. .X. .X. ... .X.",
+}
+
+TEXTS = [
+    ("TxCopy", "(C) IURI"), ("TxName", "FIEDORUK"),
+    *[(f"TxStage{i}", f"- STAGE {i} -") for i in range(1, 9)],
+    ("TxArea1", "CHAOS CITY"), ("TxArea2", "DEEP JUNGLE"), ("TxArea3", "FLOWER FIELD"),
+    ("TxArea4", "ATLANTIDA"), ("TxArea5", "SUN REALM"), ("TxArea6", "TRICK CASTLE"),
+    ("TxArea7", "DARK MINE"), ("TxArea8", "CRYSTAL MAZE"),
+    ("TxGot", "YOU GOT"),
+    ("TxWpn1", "TIMED BOMB"), ("TxWpn2", "APE QUAKE"), ("TxWpn3", "PETALS"),
+    ("TxWpn4", "SONAR WAVE"), ("TxWpn5", "DESERT STORM"), ("TxWpn6", "MAGIC STAR"),
+    ("TxWpn7", "DYNAMITE"), ("TxWpn8", "SPIKED CHAIN"),
+    ("TxEnd", "THE END!"), ("TxThanks", "WELL DONE"),
+]
+
+LOGO = "ROCKBOT"
+
+
+def text_bytes(s):
+    """48 pixels (12 cells of 4), stored as 6 columns of 5 rows, bottom up."""
+    assert len(s) <= 12, s
+    left = (48 - (len(s) * 4 - 1)) // 2
+    bitmap = [[0] * 48 for _ in range(5)]
+    for i, ch in enumerate(s):
+        for y, line in enumerate(FONT[ch].split()):
+            for x, p in enumerate(line):
+                if p == "X":
+                    bitmap[y][left + i * 4 + x] = 1
+    out = []
+    for col in range(6):
+        for y in range(4, -1, -1):
+            out.append(sum(bitmap[y][col * 8 + b] << (7 - b) for b in range(8)))
+    return out
+
+
+def logo_rows():
+    pix = [[0] * 40 for _ in range(5)]
+    x = (40 - (len(LOGO) * 5 - 1)) // 2
+    big = {
+        "R": "XXX. X..X XXX. X.X. X..X", "O": ".XX. X..X X..X X..X .XX.",
+        "C": ".XXX X... X... X... .XXX", "K": "X..X X.X. XX.. X.X. X..X",
+        "B": "XXX. X..X XXX. X..X XXX.", "T": "XXXX .XX. .XX. .XX. .XX.",
+    }
+    for ch in LOGO:
+        for y, line in enumerate(big[ch].split()):
+            for i, p in enumerate(line):
+                pix[y][x + i] = int(p == "X")
+        x += 5
+    return [list(pf_bytes(r[:20])) + list(pf_bytes(r[20:])) for r in pix]
+
+
+# ---------------------------------------------------------------- output
+
+
+def byte_lines(values, per=12):
+    return "".join("    .byte " + ",".join(f"${v:02x}" for v in values[i:i + per]) + "\n"
+                   for i in range(0, len(values), per))
+
+
+def main():
+    levels_path, out = sys.argv[1], Path(sys.argv[2])
+    out.mkdir(parents=True, exist_ok=True)
+    levels = parse(levels_path)
+    rows = Rows()
+    recs = [[build_room(r, rows, i, j) for j, r in enumerate(lv)]
+            for i, lv in enumerate(levels)]
+    n = len(rows.list)
+    if n > MAX_ROWS:
+        sys.exit(f"{n} different half rows, the kernel tables hold {MAX_ROWS}")
+
+    # kernel tables: each one stays inside its page (no page-cross cycle)
+    names = ["RowPF0L", "RowPF1L", "RowPF2L", "RowPF0R", "RowPF1R", "RowPF2R"]
+    cols = [[] for _ in names]
+    for pix, *_ in rows.list:
+        for k, v in enumerate(list(pf_bytes(pix[:20])) + list(pf_bytes(pix[20:]))):
+            cols[k].append(v)
+    txt = ""
+    for name, data in list(zip(names, cols)) + [("RowBL", [r[4] * 2 for r in rows.list])]:
+        txt += f"    align 128\n{name}:\n" + byte_lines(data)
+    (out / "rows_kernel.inc").write_text(txt)
+
+    txt = f"ROW_COUNT = {n}\n"
+    for kind, k in (("Wall", 1), ("Floor", 2), ("Spike", 3)):
+        packed = [col_bytes(r[k]) for r in rows.list]
+        for i in range(3):
+            txt += f"{kind}{i}:\n" + byte_lines([p[i] for p in packed])
+    txt += "LadderRows:\n" + byte_lines([r[4] for r in rows.list])
+    (out / "rows_logic.inc").write_text(txt)
+
+    # room records, two banks
+    for bank, rng in ((7, range(0, FIRST_HIGH_LEVEL)),
+                      (6, range(FIRST_HIGH_LEVEL, len(levels)))):
+        txt = ""
+        for i in rng:
+            for j, rec in enumerate(recs[i]):
+                txt += f"Room_{i+1}_{j+1}:\n" + byte_lines(rec)
+        index = [f"Room_{i+1}_{j+1}" for i in rng for j in range(len(recs[i]))]
+        txt += f"RoomLo{bank}:\n    .byte " + ",".join("<" + s for s in index) + "\n"
+        txt += f"RoomHi{bank}:\n    .byte " + ",".join(">" + s for s in index) + "\n"
+        (out / f"rooms{bank}.inc").write_text(txt)
+
+    first, total = [], 0
+    for i, lv in enumerate(levels):
+        if i == FIRST_HIGH_LEVEL:
+            total = 0
+        first.append(total)
+        total += len(lv)
+    txt = f"LEVEL_COUNT = {len(levels)}\nFIRST_HIGH_LEVEL = {FIRST_HIGH_LEVEL}\n"
+    txt += f"ROOM_SIZE = {ROOM_SIZE}\n"
+    txt += "LevelFirstRoom:\n" + byte_lines(first)
+    txt += "LevelBossRoom:\n" + byte_lines([len(lv) - 1 for lv in levels])
+    (out / "levels.inc").write_text(txt)
+
+    txt = "".join(f"Spr{name}:\n" + byte_lines(sprite_bytes(a)) for name, a in SPRITES.items())
+    (out / "sprites.inc").write_text(txt)
+
+    txt = ""
+    for k, (name, s) in enumerate(TEXTS):
+        if k % 8 == 0:
+            txt += "    align 256\n"
+        txt += f"{name}:\n" + byte_lines(text_bytes(s), 15)
+    logo = logo_rows()
+    for i, reg in enumerate(["LogoPF0L", "LogoPF1L", "LogoPF2L",
+                             "LogoPF0R", "LogoPF1R", "LogoPF2R"]):
+        txt += f"{reg}:\n" + byte_lines([logo[y][i] for y in range(4, -1, -1)])
+    (out / "text.inc").write_text(txt)
+
+    print(f"gen: {len(levels)} levels, {sum(map(len, recs))} rooms, {n} half rows")
+
+
+if __name__ == "__main__":
+    main()

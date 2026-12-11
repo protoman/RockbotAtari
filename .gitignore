@@ -1,0 +1,5 @@
+bin/
+gen/
+__pycache__/
+*.lst
+*.sym

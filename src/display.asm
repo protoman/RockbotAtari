@@ -1,0 +1,322 @@
+; ==============================================================================
+; Gameplay display setup, runs at the end of VBLANK (bank 0)
+; ==============================================================================
+
+; point a graphics pointer so that line pair y reads the right sprite row
+    MAC GFXPTR          ; GFXPTR ptr, topVar-or-A (A = low gfx), hi
+        sec
+        sbc #80
+        sta {1}
+        lda #>{2}
+        sbc #0
+        sta {1}+1
+    ENDM
+
+SetupDisplay subroutine
+    ; ---- player graphics
+    lda pstate
+    cmp #P_LADDER
+    bne .notClimb
+    lda py
+    and #4
+    asl
+    sta pdir                ; alternate the arms by mirroring
+    ldx #4
+    bne .frame
+.notClimb
+    cmp #P_AIR
+    bne .ground
+    ldx #3
+    bne .frame
+.ground
+    ldx #0
+    lda pwalk
+    beq .frame
+    lsr
+    lsr
+    lsr
+    and #3
+    tax
+    lda WalkFrames,x
+    tax
+.frame
+    lda PlayerFrameLo,x     ; low byte of (frame address)
+    clc
+    adc py
+    sta tmp
+    lda PlayerFrameHi,x
+    adc #0
+    sta tmp2
+    lda tmp
+    sec
+    sbc #80
+    sta p0g
+    lda tmp2
+    sbc #0
+    sta p0g+1
+    lda pdir
+    sta REFP0
+
+    ; ---- player mask (blinks while invulnerable or dying)
+    lda py
+    clc
+    adc #8
+    tax
+    lda pinv
+    ora pdead
+    and #4
+    beq .showP
+    ldx #0
+.showP
+    stx p0m
+    lda #>MaskP
+    sta p0m+1
+
+    ldx weapon
+    lda WeaponColor,x
+    sta COLUP0
+
+    ; ---- shots
+    ldx #0
+    lda sx
+    beq .noS
+    ldx sy
+    inx
+    inx
+.noS
+    stx m0m
+    lda #>MaskM0
+    sta m0m+1
+    ldx weapon
+    lda ShotWidth,x
+    sta NUSIZ0
+    ldx #0
+    lda ex
+    beq .noE
+    lda ey
+    clc
+    adc #4
+    tax
+.noE
+    stx m1m
+    lda #>MaskM1
+    sta m1m+1
+
+    ; ---- one enemy per frame, round robin
+    ldx shown
+    bpl .valid
+    ldx #0
+.valid
+    ldy #3
+.pick
+    inx
+    cpx #3
+    bcc .in
+    ldx #0
+.in
+    lda enHP,x
+    bne .found
+    dey
+    bne .pick
+    ldx #$FF
+    stx shown
+    lda #0
+    sta p1m
+    lda #>MaskP
+    sta p1m+1
+    lda #<SprEnHelm
+    sta p1g
+    lda #>SprEnHelm
+    sta p1g+1
+    lda #0
+    jmp .enemyX
+.found
+    stx shown
+    jsr RecY
+    ; graphics
+    lda enType,y
+    and #$0F
+    sta tmp                 ; type
+    cmp #EN_BOSS
+    beq .bossGfx
+    cmp #EN_HELMET
+    bne .plain
+    lda enT,x
+    and #$7F
+    cmp #HELMET_OPEN
+    bcc .plain
+    lda #7                  ; open helmet
+    sta tmp
+.plain
+    ldx tmp
+    lda EnemyGfxLo-1,x
+    sta tmp
+    lda EnemyGfxHi-1,x
+    sta tmp2
+    jmp .gfx
+.bossGfx
+    lda level
+    asl
+    asl
+    asl
+    clc
+    adc #<SprBoss1
+    sta tmp
+    lda #>SprBoss1
+    adc #0
+    sta tmp2
+.gfx
+    lda enY,y
+    clc
+    adc tmp
+    sta tmp
+    bcc .g1
+    inc tmp2
+.g1
+    lda tmp
+    sec
+    sbc #80
+    sta p1g
+    lda tmp2
+    sbc #0
+    sta p1g+1
+    lda enY,y
+    clc
+    adc #8
+    sta p1m
+    lda #>MaskP
+    sta p1m+1
+    ; colour, width, facing
+    ldx shown
+    lda enType,y
+    and #$0F
+    cmp #EN_BOSS
+    bne .smallC
+    lda #$25                ; double width, 4 pixel shot
+    sta NUSIZ1
+    ldx level
+    lda BossColor,x
+    ldx shown
+    jmp .tint
+.smallC
+    lda #$20                ; 4 pixel shot
+    sta NUSIZ1
+    lda enType,y
+    lsr
+    lsr
+    lsr
+    lsr
+    beq .grey
+    tax
+    lda WeaponColor,x
+    ldx shown
+    jmp .tint
+.grey
+    lda #$0A
+.tint
+    sta tmp
+    lda enHurt,x
+    and #2
+    beq .col
+    lda #$0F
+    sta tmp
+.col
+    lda tmp
+    sta COLUP1
+    lda #0
+    ldx shown
+    ldy enDir,x
+    bpl .refl
+    lda #8
+.refl
+    sta REFP1
+    jsr RecY
+    lda enX,y
+.enemyX
+    ; ---- horizontal positions (A = enemy x)
+    ldx #1
+    jsr SetX
+    lda px
+    ldx #0
+    jsr SetX
+    ldx sx
+    inx
+    txa
+    ldx #2
+    jsr SetX
+    ldx ex
+    inx
+    txa
+    ldx #3
+    jsr SetX
+    ldx ladderX
+    inx
+    txa
+    ldx #4
+    jsr SetX
+    sta WSYNC
+    sta HMOVE
+
+    ; ---- colours and HUD bytes
+    lda level
+    and #3
+    tax
+    lda ThemeLo,x
+    sta colPtr
+    lda ThemeHi,x
+    sta colPtr+1
+    lda #$30                ; 8 pixel ball (ladder), playfield not reflected
+    sta CTRLPF
+    ldx php
+    lda BarPF1,x
+    sta hud
+    lda BarPF2,x
+    sta hud+1
+    ldx #0
+    ldy level
+    lda room
+    cmp LevelBossRoom,y
+    bne .noBoss
+    lda enHP
+    lsr
+    adc #0                  ; boss HP 16 shown on 8 segments, rounding up
+    tax
+.noBoss
+    lda BarPF1,x
+    sta hud+2
+    lda BarPF2,x
+    sta hud+3
+    rts
+
+; A = x (0..159), X = object (0 P0, 1 P1, 2 M0, 3 M1, 4 ball)
+; The loop below lands 3 pixels right of its argument, so take them off here.
+SetX subroutine
+    sec
+    sbc #3
+    bcs .ok
+    adc #160                ; wraps around to the left edge
+.ok
+    sta WSYNC
+    sec
+.div
+    sbc #15
+    bcs .div
+    eor #7
+    asl
+    asl
+    asl
+    asl
+    sta HMP0,x
+    sta RESP0,x
+    rts
+
+WalkFrames:     .byte 1, 0, 2, 0
+PlayerFrameLo:  .byte <SprPlStand, <SprPlRun, <SprPlRun2, <SprPlJump, <SprPlClimb
+PlayerFrameHi:  .byte >SprPlStand, >SprPlRun, >SprPlRun2, >SprPlJump, >SprPlClimb
+; index = type - 1 (7 = open helmet)
+EnemyGfxLo:     .byte <SprEnHelm, <SprEnWalk, <SprEnBee, <SprEnJump, <SprEnTur, 0, <SprEnHelmO
+EnemyGfxHi:     .byte >SprEnHelm, >SprEnWalk, >SprEnBee, >SprEnJump, >SprEnTur, 0, >SprEnHelmO
+ThemeLo:        .byte <Theme0, <Theme1, <Theme2, <Theme3
+ThemeHi:        .byte >Theme0, >Theme1, >Theme2, >Theme3
+BarPF1:         .byte $00,$80,$A0,$A8,$AA,$AA,$AA,$AA,$AA
+BarPF2:         .byte $00,$00,$00,$00,$00,$01,$05,$15,$55

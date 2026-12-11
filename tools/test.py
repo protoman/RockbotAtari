@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Headless behaviour tests: make test (add 'all' to also fuzz every room)."""
+import random
+import sys
+
+from emu import Emu
+
+ROOMS = [3, 3, 4, 4, 5, 5, 6, 6]
+failed = []
+
+
+def check(name, ok, info=""):
+    print(("ok    " if ok else "FAIL  ") + name + (f"  [{info}]" if info else ""))
+    if not ok:
+        failed.append(name)
+
+
+def start(**kw):
+    e = Emu(**kw)
+    e.run(3)
+    e.tap("fire")
+    e.run(3)
+    return e
+
+
+def goto(e, level, room):
+    """Reload through the death path (level and room count from 0)."""
+    e["level"], e["room"], e["pdead"], e["state"] = level, room, 1, 1
+    e.run(3)
+
+
+def kill_all(e):
+    for i in range(3):
+        e.ram[e.sym["enHP"] - 0x80 + i] = 0
+
+
+def controls():
+    e = start()
+    e.tap("up")
+    e.run(5)
+    check("up jumps", e["pstate"] == 0 and e["py"] < 72, e["py"])
+    e.tap("fire")
+    check("fire shoots in the air", e["sx"] != 0)
+    e.run(80)
+    e.tap("fire")
+    check("fire alone does not jump", e["pstate"] == 1)
+
+    g = start(genesis=True)
+    g.tap("c")
+    g.run(5)
+    check("Genesis C jumps", g["pstate"] == 0 and g["sx"] == 0)
+    g.tap("fire")
+    check("Genesis B shoots", g["sx"] != 0)
+
+    e = start()
+    goto(e, 1, 1)
+    kill_all(e)
+    e["px"] = e["ladderX"]
+    e.tap("up")
+    check("up grabs a ladder", e["pstate"] == 2)
+    e.run(100, "up")
+    check("ladder top is a platform", e["pstate"] == 1 and e["py"] == 32, e["py"])
+
+
+def first_room():
+    e = start()
+    for _ in range(900):
+        t = e["enT"] & 127
+        e.frame(*(("fire",) if 60 <= t <= 100 and e["frame"] & 1 else ()))
+        if e["doorOpen"]:
+            break
+    check("Helmut dies when shot while open", e["doorOpen"] == 1, e["enHP"])
+    for _ in range(300):
+        e.frame("right")
+        if e["room"] == 1:
+            break
+    check("open door leads to the next room", e["room"] == 1, e["px"])
+
+
+def hazards():
+    e = start()
+    goto(e, 0, 1)
+    kill_all(e)
+    e["px"] = 86            # above the spike pit
+    e.run(8)
+    check("spikes kill at once", e["php"] == 0 and e["pdead"] > 0, (e["php"], e["py"]))
+    e.run(90)
+    check("the room restarts after dying", e["php"] == 8 and e["px"] != 86, e["px"])
+    e = start()
+    hp = e["php"]
+    e["px"] = e.ram[e.sym["enRec"] - 0x80 + 1] - 4
+    e.run(2)
+    check("touching an enemy costs 1 HP", e["php"] == hp - 1, e["php"])
+
+
+def boss_and_save():
+    e = start()
+    goto(e, 0, 2)
+    check("boss has 16 HP", e["enHP"] == 16, e["enHP"])
+    e["enHP"] = 0
+    e.run(150)
+    check("beating a boss gives its weapon", e["owned"] == 1 and e["state"] == 2,
+          (e["owned"], e["state"]))
+    check("SaveKey record written", bytes(e.key.mem[0x7F40:0x7F44]) == b"RK\x01\xa4",
+          bytes(e.key.mem[0x7F40:0x7F44]))
+    e.run(80)
+    e.tap("fire")
+    e.run(3)
+    check("next stage starts", e["level"] == 1 and e["state"] == 1)
+    e.tap("select")
+    check("SELECT changes weapon", e["weapon"] == 1)
+    e.tap("fire2")
+    check("second controller changes weapon", e["weapon"] == 0)
+
+    # power cycle with the same key
+    key = e.key
+    e = Emu()
+    e.key = key
+    e.run(4)
+    check("SaveKey read at power on", e["cleared"] == 1 and e["level"] == 1,
+          (e["cleared"], e["level"]))
+    e = Emu(savekey=False)
+    e.run(4)
+    check("boots without a SaveKey", e["cleared"] == 0 and e["state"] == 0)
+
+
+def armored():
+    e = start()
+    goto(e, 2, 0)           # stage 3, first room: one armored bee (weapon 2)
+    types = [e.ram[e.sym["enRec"] - 0x80 + 3 * i] for i in range(3)]
+    i = next(i for i, t in enumerate(types) if t >> 4)
+
+    def shoot(weapon):
+        e["weapon"], e["owned"], e["pinv"] = weapon, 255, 200
+        base = e.sym["enRec"] - 0x80 + 3 * i
+        e.ram[base + 1], e.ram[base + 2] = e["px"] + 24, e["py"]
+        before = e.ram[e.sym["enHP"] - 0x80 + i]
+        e.tap("fire")
+        e.run(12)
+        return before - e.ram[e.sym["enHP"] - 0x80 + i]
+
+    check("armored enemy ignores the buster", shoot(0) == 0)
+    check("armored enemy takes its weapon", shoot(types[i] >> 4) > 0)
+
+
+def stage_select():
+    e = Emu()
+    e.run(3)
+    for _ in range(4):
+        e.tap("right")
+    e.tap("fire")
+    e.run(3)
+    check("stage select starts stage 5", e["level"] == 4 and e["owned"] == 15,
+          (e["level"], e["owned"]))
+
+
+def kernel_timing():
+    """The playfield writes must land outside the half being drawn."""
+    e = start()
+    e.log = []
+    e.run(2)
+    windows = {0x0D: ((0, 21), (29, 47)), 0x0E: ((0, 27), (39, 53)),
+               0x0F: ((0, 37), (50, 64))}
+    bad, count, line_writes = 0, 0, {}
+    for line, cycle, reg, _ in e.log:
+        if reg in windows:
+            line_writes.setdefault((line, reg), []).append(cycle)
+    for (line, reg), cycles in line_writes.items():
+        if len(cycles) == 2:
+            count += 1
+            (a0, a1), (b0, b1) = windows[reg]
+            if not (a0 <= cycles[0] <= a1 and b0 <= cycles[1] <= b1):
+                bad += 1
+    check("playfield write timing", count > 500 and bad == 0, f"{bad} of {count} late")
+
+
+def fuzz(frames):
+    e = start()
+    random.seed(1)
+    bad = []
+    for level, n in enumerate(ROOMS):
+        for room in range(n):
+            goto(e, level, room)
+            e["owned"] = 255
+            held = ()
+            for f in range(frames):
+                if f % 12 == 0:
+                    held = tuple(k for k, p in (("left", .2), ("right", .5), ("up", .35),
+                                                ("down", .15), ("fire", .4), ("select", .03))
+                                 if random.random() < p)
+                try:
+                    lines, _ = e.frame(*held)
+                except RuntimeError as err:
+                    check(f"room {level+1}-{room+1}", False, str(err))
+                    return
+                if e["state"] != 1:
+                    goto(e, level, room)
+                elif f > 2 and lines != 262:
+                    bad.append((level + 1, room + 1, lines))
+    check("262 lines in every room under random input", not bad, bad[:5])
+    for units, name in ((43, "VBLANK"), (35, "overscan")):
+        used, room_for = e.work[units], (units - 1) * 64
+        check(f"{name} logic fits", used < room_for, f"worst {used} of {room_for} cycles")
+
+
+if __name__ == "__main__":
+    controls()
+    first_room()
+    hazards()
+    boss_and_save()
+    armored()
+    stage_select()
+    kernel_timing()
+    fuzz(600 if "all" in sys.argv else 60)
+    print(f"{len(failed)} failed" if failed else "all passed")
+    sys.exit(bool(failed))

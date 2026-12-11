@@ -1,0 +1,77 @@
+# Rockbot 2600
+
+An Atari 2600 take on [Rockbot](https://github.com/protoman/rockbot), written
+in 6502 assembly with its own kernel. 32K cartridge (F4 bankswitching), NTSC.
+
+(c) Iuri Fiedoruk
+
+## The game
+
+Clear a room of enemies to open the door on its right. The last room of each
+stage is a one on one boss fight; beating the boss gives you its weapon.
+
+- 8 stages, from 2 to 5 rooms plus the boss.
+- 8 HP. Touching an enemy or its shot costs 1; spikes kill at once.
+- Enemies drawn in a weapon's colour can only be hurt by that weapon.
+- Each boss takes triple damage from the weapon of the stage before it.
+- Picking a stage on the title screen gives you the weapons of all earlier ones.
+- With a SaveKey (or AtariVox) in the right port, progress is saved after each boss.
+
+## Controls
+
+| Action        | Joystick                     | Genesis / Mega Drive pad |
+|---------------|------------------------------|--------------------------|
+| Move          | left / right                 | d-pad                    |
+| Jump          | up                           | C (or up)                |
+| Attack        | button                       | B                        |
+| Ladders       | up / down while touching one | d-pad                    |
+| Change weapon | SELECT, or the button of the second controller | same |
+
+RESET returns to the title. On the title screen, left / right choose the stage
+and the button starts it.
+
+The Genesis pad is detected on the title screen. The second button of a Master
+System pad cannot be read by an unmodified 2600.
+
+### Enemies
+
+- **Helmet**: only vulnerable while its shell is lifted. Shoot twice.
+- **Walker**: patrols its ledge.
+- **Bee**: drifts toward you.
+- **Jumper**: hops toward you.
+- **Turret**: fires at regular intervals.
+
+## Building
+
+Needs [DASM](https://dasm-assembler.github.io/), Python 3 and `make`.
+
+    make            # bin/rockbot.bin
+    make run        # open it in Stella
+    make test       # headless tests (needs py65: pip install py65)
+
+`python3 tools/test.py all` also runs a long random-input pass over every room.
+
+## Layout
+
+| Path               | Contents                                              |
+|--------------------|-------------------------------------------------------|
+| `levels/levels.txt`| every room as a 20 x 11 text map (legend at the top)  |
+| `tools/gen.py`     | builds playfield tables, rooms, sprites and font      |
+| `tools/emu.py`     | small headless 2600 used by the tests                 |
+| `src/bank0.asm`    | main loop and game logic (+ enemies, display, sound)  |
+| `src/bank1.asm`    | gameplay kernel                                       |
+| `src/bank2.asm`    | title, weapon and ending screens                      |
+| `src/bank3.asm`    | SaveKey                                               |
+| `src/main.asm`     | bank layout; room data lives in banks 6 and 7         |
+
+Banks 4 and 5 are free.
+
+### Kernel
+
+22 rows of 8 lines at two line resolution, with an asymmetric playfield whose
+rows are pulled from RAM with `PLA`. Player 0 is the robot, player 1 the
+enemies (multiplexed, so rooms with several of them flicker), the missiles are
+the two shots and the ball draws the ladder. The health bars sit below.
+
+Change room layouts in `levels/levels.txt`; the generator checks sizes, enemy
+counts and (roughly) that every room can be finished.
