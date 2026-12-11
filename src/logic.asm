@@ -276,13 +276,21 @@ StartLevel subroutine
     sta AUDV0               ; stop the music
     sta AUDV1
     sta room
+    sta php                 ; 0: StartRoom fills the bar
     lda #ST_PLAY
     sta state
     ; fall through
 StartRoom subroutine
+    ldx level
+    lda php                 ; empty: a new stage, or the player died
+    beq .refill
+    lda room                ; HP carries over, except into the boss room
+    cmp LevelBossRoom,x
+    bne .keepHP
+.refill
     lda #MAX_HP
     sta php
-    ldx level
+.keepHP
     lda LevelFirstRoom,x
     clc
     adc room

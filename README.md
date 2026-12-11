@@ -21,7 +21,9 @@ stage is a one on one boss fight; beating the boss gives you its weapon.
   Lair). Their bosses are big: the body is part of the room and only a weak
   point high on it can be hurt, so you have to jump or climb to reach it. They
   give no weapon.
-- 8 HP. Touching an enemy or its shot costs 1; spikes kill at once.
+- 8 HP. Touching an enemy or its shot costs 1; spikes kill at once. Damage
+  carries from room to room; the bar refills at the start of a stage, on
+  entering the boss room and after dying.
 - Enemies drawn in a weapon's colour can only be hurt by that weapon.
 - Each of the 8 stage bosses takes triple damage from the previous stage's weapon.
 - Picking a stage on the title screen gives you the weapons of all earlier ones.

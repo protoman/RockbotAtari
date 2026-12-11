@@ -213,6 +213,36 @@ def fanfare():
           (e["state"], lengths))
 
 
+def hit_points():
+    def walk_out(e):
+        """Open the door and step through it."""
+        kill_all(e)
+        e.run(3)
+        room = e["room"]
+        e["px"], e["py"] = 147, e["doorRow"] * 4 + 8
+        e["pstate"], e["vy"], e["vyf"] = 1, 0, 0
+        e.run(3)
+        return e["room"] == room + 1
+
+    e = start()
+    e["php"] = 3
+    check("HP carries into the next room", walk_out(e) and e["php"] == 3, e["php"])
+    check("entering the boss room refills HP", walk_out(e) and e["php"] == 8, e["php"])
+    e = start()
+    goto(e, 0, 1)
+    e["php"], e["py"] = 3, 85                   # fall out of the room
+    e.run(100)
+    check("dying refills HP", e["php"] == 8 and e["room"] == 1, (e["php"], e["room"]))
+    e = start()
+    goto(e, 0, 2)
+    e["php"], e["enHP"] = 2, 0
+    e.run(230)
+    e.tap("fire")
+    e.run(3)
+    check("a new stage starts with full HP", e["level"] == 1 and e["php"] == 8,
+          (e["level"], e["php"]))
+
+
 def weapon_switch():
     e = start()
     e["owned"] = 3
@@ -360,6 +390,7 @@ if __name__ == "__main__":
     music()
     fanfare()
     weapon_switch()
+    hit_points()
     castle()
     kernel_timing()
     fuzz(600 if "all" in sys.argv else 60)
