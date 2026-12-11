@@ -1,5 +1,5 @@
 ; ==============================================================================
-; One-voice sound effects (bank 0)
+; One-voice sound effects, and the bass line of the stages (bank 0)
 ; ==============================================================================
 SFX_SHOT    = 0
 SFX_JUMP    = 1
@@ -57,3 +57,30 @@ Sound subroutine
 .off
     sta AUDV0
     rts
+
+; The bass has channel 1 to itself and keeps no state: the step comes from the
+; frame counter, so a frame without a call is not heard.
+GameMusic subroutine
+    lda frame
+    lsr
+    lsr
+    lsr                     ; 32 steps of 8 frames
+    tax
+    lda GameBass,x
+    bmi .rest
+    sta AUDF1
+    lda #BASS_AUDC
+    sta AUDC1
+    lda frame               ; a little softer in the second half of a step
+    and #4
+    lsr
+    lsr
+    eor #5
+    sta AUDV1
+    rts
+.rest
+    lda #0
+    sta AUDV1
+    rts
+
+    include "../gen/bass.inc"

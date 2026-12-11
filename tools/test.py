@@ -181,8 +181,20 @@ def music():
     check("title keeps 262 lines with music", lengths == {262}, lengths)
     e.tap("fire")
     e.run(40)
-    check("music stops in game", e.tia[0x19] == 0 and e.tia[0x1A] == 0,
-          (e.tia[0x19], e.tia[0x1A]))
+    notes, silent, quiet_sfx, last = set(), 0, True, e["sfxT"]
+    for _ in range(512):
+        e.frame()
+        if e.tia[0x1A]:
+            notes.add(e.tia[0x18])
+        else:
+            silent += 1
+        quiet_sfx = quiet_sfx and (e.tia[0x19] == 0 or last > 0 or e["sfxT"] > 0)
+        last = e["sfxT"]
+    check("a bass line plays in game", len(notes) >= 5 and 0 < silent < 256, (notes, silent))
+    check("the other channel is left to the effects", quiet_sfx)
+    e.tap("reset")
+    e.run(2)
+    check("back on the title, its own music", e["state"] == 0, e["state"])
 
 
 def fanfare():

@@ -28,6 +28,7 @@ stage is a one on one boss fight; beating the boss gives you its weapon.
   ground through enemies, the petals weave, the sonar passes walls, the storm
   steers to an enemy, the star returns like a boomerang, dynamite blasts
   everything nearby and the chain is short but strong.
+- A bass line plays in the stages; sound effects have the other channel.
 - A killed enemy sometimes leaves a capsule worth 2 HP.
 - Dashed blocks come and go every two seconds.
 - The marks above the title logo show which stages you have beaten.

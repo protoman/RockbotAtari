@@ -102,8 +102,13 @@ MainLoop subroutine
     cmp #ST_PLAY
     bne .waitO
     lsr loaded              ; a room load already used this frame's time
-    bcs .waitO
+    bcs .bass
     FAR 3, ActorsOver       ; shots and hits; VBLANK is the busier half
+.bass
+    lda INTIM               ; the music comes last, and only if there is
+    cmp #3                  ; time for it: it must never make a frame late
+    bcc .waitO
+    jsr GameMusic
 .waitO
     lda INTIM
     bne .waitO

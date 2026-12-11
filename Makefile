@@ -6,7 +6,7 @@ all: $(ROM) $(PAL_ROMS)
 
 gen/stamp: tools/gen.py tools/music.py levels/levels.txt art/hero.txt
 	python3 tools/gen.py levels/levels.txt gen
-	python3 tools/music.py gen/music.inc
+	python3 tools/music.py gen/music.inc gen/bass.inc
 	@touch $@
 
 $(ROM): $(SRC) gen/stamp
