@@ -13,7 +13,7 @@ ColdStart subroutine
     txs
     pha
     bne .clear              ; clears TIA and RAM, leaves SP = $FF
-    FAR 2, SaveLoad         ; cleared = stages beaten (0 without a SaveKey)
+    FAR 3, SaveLoad         ; beaten = the saved stages (none without a SaveKey)
     jsr EnterTitle
 
 ; ------------------------------------------------------------------ frame loop
@@ -26,7 +26,12 @@ MainLoop subroutine
     sta WSYNC
     lda #0
     sta VSYNC
-    lda #43
+    ldx #ST_PLAY            ; in game the picture is 4 lines shorter, which
+    lda #T_VBLANK                 ; leaves more time for the logic
+    cpx state
+    bne .setV
+    lda #T_VPLAY
+.setV
     sta TIM64T
     inc frame
     jsr ReadInput
@@ -71,19 +76,26 @@ MainLoop subroutine
     sta TIM64T
     lda #0
     sta savePend
-    FAR 2, SaveStore
+    FAR 3, SaveStore
 .waitS
     lda INTIM
     bne .waitS
     sta WSYNC
     sta WSYNC
     sta WSYNC
+    IFNCONST PAL50          ; the PAL timers leave this frame one line longer
     sta WSYNC
+    ENDIF
 
 .overscan
     lda #2
     sta VBLANK
-    lda #35                 ; expires mid-line, never on a line boundary
+    ldx #ST_PLAY
+    lda #T_OVER             ; expires mid-line, never on a line boundary
+    cpx state
+    bne .setO
+    lda #T_OPLAY
+.setO
     sta TIM64T
     jsr Overscan
     lda state
@@ -226,12 +238,25 @@ EnterTitle subroutine
     sta genpad              ; detect the pad again
     sta AUDV1
     jsr StartMusic          ; A = 0: the title theme
-    lda cleared             ; preselect the first stage not beaten yet
-    cmp #LEVEL_COUNT
+    lda beaten              ; preselect the stage after the furthest one beaten
+    sta tmp
+    lda beaten+1
+    sta tmp2
+    ldx #0
+.find
+    lda tmp
+    ora tmp2
+    beq .found
+    lsr tmp2
+    ror tmp
+    inx
+    bne .find
+.found
+    cpx #LEVEL_COUNT
     bcc .ok
-    lda #LEVEL_COUNT-1      ; all beaten: the last stage
+    ldx #LEVEL_COUNT-1      ; the last one was beaten
 .ok
-    sta level
+    stx level
     rts
 
 ; A = first section. The player's state lives in RowIds (see bank4.asm).
@@ -291,22 +316,9 @@ StartRoom subroutine
     lda #MAX_HP
     sta php
 .keepHP
-    lda LevelFirstRoom,x
-    clc
-    adc room
-    sta idx                 ; room number inside its bank
-    cpx #FIRST_CASTLE
-    bcs .castle
-    cpx #FIRST_HIGH_LEVEL
-    bcs .high
-    FAR 7, LoadRoom7
-    jmp .loaded
-.high
-    FAR 6, LoadRoom6
-    jmp .loaded
-.castle
-    FAR 4, LoadRoom4
-.loaded
+    lda #0                  ; copy the whole room
+    sta tx
+    jsr RoomBank
     lda #0
     sta sx
     sta ex
@@ -327,6 +339,31 @@ StartRoom subroutine
     FAR 3, InitEnemies
     rts
 
+; the room data and its loader live together in banks 4, 6 and 7. X = level,
+; tx = what to do (see LOADER in main.asm)
+RoomBank subroutine
+    lda LevelFirstRoom,x
+    clc
+    adc room
+    sta idx                 ; room number inside its bank
+    lda frame               ; blocks: one phase per 128 frames
+    asl
+    lda #0
+    rol
+    sta ty
+    cpx #FIRST_CASTLE
+    bcs .castle
+    cpx #FIRST_HIGH_LEVEL
+    bcs .high
+    FAR 7, LoadRoom7
+    rts
+.high
+    FAR 6, LoadRoom6
+    rts
+.castle
+    FAR 4, LoadRoom4
+    rts
+
 ; ------------------------------------------------------------------ play
 Play subroutine
     lda pdead
@@ -335,6 +372,15 @@ Play subroutine
     bne .done
     jmp StartRoom
 .alive
+    lda frame               ; every 128 frames the blocks change
+    and #$7F
+    bne .noBlocks
+    lda #1
+    sta tx
+    sta loaded              ; no shot and hit work this frame: time is short
+    ldx level
+    jsr RoomBank
+.noBlocks
     lda pressed
     and #BTN_SWAP
     beq .noSwap
@@ -851,11 +897,20 @@ RoomExit subroutine
     ora owned
     sta owned
 .noWeapon
-    inx
-    cpx cleared
-    bcc .noSave
-    beq .noSave
-    stx cleared
+    lda level               ; mark this stage as beaten
+    and #7
+    tay
+    lda level
+    lsr
+    lsr
+    lsr
+    tax
+    lda BitMask,y
+    and beaten,x
+    bne .noSave
+    lda BitMask,y
+    ora beaten,x
+    sta beaten,x
     lda #1
     sta savePend
 .noSave

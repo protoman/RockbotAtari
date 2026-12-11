@@ -15,7 +15,7 @@ musMask     = RowIds+5      ; per voice: decay speed
 MusicTick subroutine
     dec musTick
     bne .envelope
-    lda #6
+    lda #MUS_FRAMES
     sta musTick
     lda musSec
     bmi .envelope           ; the fanfare is over

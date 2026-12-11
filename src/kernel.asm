@@ -135,7 +135,7 @@ GameKernel subroutine
     jmp .row
 
 ; ------------------------------------------------------------------ HUD
-; 15 lines: player energy bar, then the boss bar. Each is 64 pixels, centred:
+; 11 lines: player energy bar, then the boss bar. Each is 64 pixels, centred:
 ; what is left is playfield (COLUPF), what is lost shows the background, which
 ; is switched on at pixel 48 and off again at pixel 112.
 KernelEnd subroutine
@@ -157,22 +157,20 @@ KernelEnd subroutine
     sta COLUPF
     lda #COL_LOST
     sta tmp
-    sta WSYNC               ; line 2
     ldx #0
-    jsr HudBar              ; lines 3-8
+    jsr HudBar              ; lines 2-6
     lda #COL_BOSS
     sta COLUPF
     lda hudBK               ; 0 outside the boss room: no bar at all
     sta tmp
     ldx #3
-    sta WSYNC               ; line 9: the gap between the bars is 2 lines
-    jsr HudBar              ; lines 10-15
+    jsr HudBar              ; lines 7-11
     rts
 
-; five lines of one bar. X = offset into hud (PF2 left, PF0 right, PF1 right),
+; four lines of one bar and a blank one. X = offset into hud (PF2 left, PF0 right, PF1 right),
 ; tmp = colour of the lost part. The cycle counts place every write.
 HudBar subroutine
-    ldy #5
+    ldy #4
 .line
     sta WSYNC
     lda #0                  ; 2
@@ -234,19 +232,19 @@ MaskM1:
 
     align 256
 Theme0:
-    THEME $44, $26, $1A
+    THEME C_44, C_26, C_1A
     align 128
 Theme1:
-    THEME $84, $B4, $C8
+    THEME C_84, C_B4, C_C8
     align 128
 Theme2:
-    THEME $62, $94, $A8
+    THEME C_62, C_94, C_A8
     align 128
 Theme3:
-    THEME $34, $54, $1C
+    THEME C_34, C_54, C_1C
     align 128
 Theme4:
-    THEME $04, $06, $08
+    THEME C_04, C_06, C_08
 
     include "../gen/sprites.inc"
 

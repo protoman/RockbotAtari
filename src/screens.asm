@@ -91,9 +91,10 @@ ScreenDone subroutine
     rts
 
 TitleScreen subroutine
-    lda #$9C
+    lda #C_9C
     sta COLUPF
-    ldx #10
+    jsr Marks
+    ldx #2
     jsr Blank
     ; ---- logo: 5 rows of 8 lines, asymmetric playfield
     ldx #4
@@ -130,7 +131,7 @@ TitleScreen subroutine
     jsr SetupText
     ldx #8
     jsr Blank
-    lda #$0E
+    lda #C_0E
     jsr TextColor
     ldx level
     lda StageLo,x
@@ -139,7 +140,7 @@ TitleScreen subroutine
     jsr Draw2x
     ldx #6
     jsr Blank
-    lda #$1C
+    lda #C_1C
     jsr TextColor
     ldx level
     lda AreaLo,x
@@ -154,7 +155,7 @@ TitleScreen subroutine
     ldx #4
     jsr Blank
     jsr SetupText
-    lda #$08
+    lda #C_08
     jsr TextColor
     TEXT TxCopy
     jsr Draw1x
@@ -168,7 +169,7 @@ GetScreen subroutine
     jsr SetupText
     ldx #40
     jsr Blank
-    lda #$0E
+    lda #C_0E
     jsr TextColor
     lda level
     cmp #FIRST_CASTLE
@@ -202,7 +203,7 @@ EndScreen subroutine
     jsr SetupText
     ldx #30
     jsr Blank
-    lda #$1C
+    lda #C_1C
     jsr TextColor
     TEXT TxEnd
     jsr Draw2x
@@ -216,7 +217,7 @@ EndScreen subroutine
     ldx #8
     jsr Blank
     jsr SetupText
-    lda #$08
+    lda #C_08
     jsr TextColor
     TEXT TxCopy
     jsr Draw1x
@@ -225,6 +226,89 @@ EndScreen subroutine
     TEXT TxName
     jsr Draw1x
     jmp ScreenDone
+
+; one mark per stage: a block when it is beaten, always a line under it
+pips    = p0g               ; 6 playfield bytes, before the text pointers are set
+Marks subroutine
+    ldx #5
+    lda #0
+.clear
+    sta pips,x
+    dex
+    bpl .clear
+    lda beaten
+    sta tmp
+    lda beaten+1
+    sta tmp2
+    ldx #0                  ; two playfield pixels per stage
+.stage
+    lsr tmp2
+    ror tmp
+    bcc .not
+    ldy PipByte,x
+    lda.w pips,y
+    ora PipMask,x
+    sta.w pips,y
+    ldy PipByte+1,x
+    lda.w pips,y
+    ora PipMask+1,x
+    sta.w pips,y
+.not
+    inx
+    inx
+    cpx #LEVEL_COUNT*2
+    bne .stage
+    lda #C_C8                ; green blocks
+    sta COLUPF
+    ldy #3
+    ldx #0
+.line
+    sta WSYNC
+    lda pips,x
+    sta PF0
+    lda pips+1,x
+    sta PF1
+    lda pips+2,x
+    sta PF2
+    nop
+    lda pips+3,x
+    sta PF0
+    nop
+    lda pips+4,x
+    sta PF1
+    nop
+    nop
+    lda pips+5,x
+    sta PF2
+    dey
+    bne .line
+    sta WSYNC
+    lda #C_06                ; the line shows every stage
+    sta COLUPF
+    lda PipAll
+    sta PF0
+    lda PipAll+1
+    sta PF1
+    lda PipAll+2
+    sta PF2
+    nop
+    lda PipAll+3
+    sta PF0
+    nop
+    lda PipAll+4
+    sta PF1
+    nop
+    nop
+    lda PipAll+5
+    sta PF2
+    sta WSYNC
+    lda #0
+    sta PF0
+    sta PF1
+    sta PF2
+    lda #C_9C                ; the logo's colour
+    sta COLUPF
+    rts
 
 ; X scanlines of nothing
 Blank subroutine
@@ -360,7 +444,7 @@ PosPlayer subroutine
     rts
 
 WeaponColor2:
-    .byte $66, $46, $F6, $5C, $9C, $1C, $8A, $38, $C8
+    .byte C_66, C_46, C_F6, C_5C, C_9C, C_1C, C_8A, C_38, C_C8
 
 StageLo:    .byte <TxStage1, <TxStage2, <TxStage3, <TxStage4, <TxStage5, <TxStage6, <TxStage7, <TxStage8
             .byte <TxStage9, <TxStage10, <TxStage11, <TxStage12, <TxStage13
@@ -375,3 +459,4 @@ WpnHi:      .byte >TxWpn1, >TxWpn2, >TxWpn3, >TxWpn4, >TxWpn5, >TxWpn6, >TxWpn7,
 
     include "../gen/text.inc"
     include "../gen/hero.inc"
+    include "../gen/marks.inc"

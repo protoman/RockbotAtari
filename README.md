@@ -1,7 +1,7 @@
 # Rockbot 2600
 
 An Atari 2600 take on [Rockbot](https://github.com/protoman/rockbot), written
-in 6502 assembly with its own kernel. 32K cartridge (F4 bankswitching), NTSC.
+in 6502 assembly with its own kernel. 32K cartridge (F4 bankswitching), NTSC and PAL.
 
 (c) Iuri Fiedoruk
 
@@ -24,6 +24,13 @@ stage is a one on one boss fight; beating the boss gives you its weapon.
 - 8 HP. Touching an enemy or its shot costs 1; spikes kill at once. Damage
   carries from room to room; the bar refills at the start of a stage, on
   entering the boss room and after dying.
+- Weapons behave differently: the bomb is lobbed, the quake runs along the
+  ground through enemies, the petals weave, the sonar passes walls, the storm
+  steers to an enemy, the star returns like a boomerang, dynamite blasts
+  everything nearby and the chain is short but strong.
+- A killed enemy sometimes leaves a capsule worth 2 HP.
+- Dashed blocks come and go every two seconds.
+- The marks above the title logo show which stages you have beaten.
 - Enemies drawn in a weapon's colour can only be hurt by that weapon.
 - Each of the 8 stage bosses takes triple damage from the previous stage's weapon.
 - Picking a stage on the title screen gives you the weapons of all earlier ones.
@@ -57,14 +64,20 @@ System pad cannot be read by an unmodified 2600.
 
 Needs [DASM](https://dasm-assembler.github.io/), Python 3 and `make`.
 
-    make            # bin/rockbot.bin
+    make            # bin/rockbot.bin (NTSC), and the two PAL versions
     make run        # open it in Stella
     make test       # headless tests (needs py65: pip install py65)
 
 `make test` also runs `tools/reach.py`, which plays the jump and ladder code to
-check that every door can be reached (about two minutes).
+check that every door, enemy and boss can be dealt with (a quarter of an hour or
+so).
 
 `python3 tools/test.py all` also runs a long random-input pass over every room.
+
+`bin/rockbot_PAL60.bin` has PAL colours at 60 Hz; `bin/rockbot_PAL50.bin` is a
+312 line PAL version (the game itself runs about 17% slower, as the logic counts
+frames). Stella recognises the 50 Hz one; for PAL60 choose that display format
+in its game properties.
 
 ## Layout
 
@@ -73,17 +86,21 @@ check that every door can be reached (about two minutes).
 | `levels/levels.txt`| every room as a 20 x 11 text map (legend at the top)  |
 | `art/hero.txt`     | the 16 x 16 robot of the title screens                |
 | `tools/gen.py`     | builds playfield tables, rooms, sprites and font      |
-| `tools/reach.py`   | checks that every door can be reached                 |
+| `tools/crossbank.py` | checks that no bank reads another one               |
+| `tools/reach.py`   | checks that every room can be finished                |
 | `tools/emu.py`     | small headless 2600 used by the tests                 |
-| `src/logic.asm`    | bank 0: main loop and game logic (+ enemies, sound)   |
+| `src/logic.asm`    | bank 0: main loop, states and the player              |
+| `src/actors.asm`   | bank 3: enemies, bosses, shots, collisions            |
 | `src/kernel.asm`   | bank 1: gameplay kernel (+ display setup)             |
 | `src/screens.asm`  | bank 2: title, weapon and ending screens              |
 | `src/music.asm`    | bank 2: music player                                  |
-| `src/savekey.asm`  | bank 2: SaveKey                                       |
+| `src/savekey.asm`  | bank 3: SaveKey                                       |
 | `tools/music.py`   | title theme and weapon fanfare, written out as notes  |
+| `src/colors.inc`   | every colour, for NTSC and PAL                        |
 | `src/main.asm`     | bank layout; room data lives in banks 6 and 7         |
 
-Banks 3, 4 and 5 are free; bank 3 is reserved for more code. The console may power up in any bank, so all eight
+Bank 3 holds everything that moves besides the player; bank 5 is free. The
+console may power up in any bank, so all eight
 carry the reset vectors and a stub that switches to bank 0.
 
 ### Kernel

@@ -2,8 +2,8 @@
 ; ROCKBOT 2600 - 32K, F4 bankswitching, NTSC
 ;   bank 0  main loop and game logic (the home bank)
 ;   bank 1  gameplay kernel and display setup, row tables, sprites
-;   bank 2  title / weapon-get / ending screens, music, SaveKey
-;   bank 3  enemies, bosses, shots and collisions
+;   bank 2  title / weapon-get / ending screens, music
+;   bank 3  enemies, bosses, shots and collisions, SaveKey
 ;   bank 4  rooms, castle stages 9-13, and their loader
 ;   bank 5  free
 ;   bank 6  rooms, stages 5-8, and their loader
@@ -11,6 +11,7 @@
 ; ==============================================================================
     processor 6502
     include "vcs.inc"
+    include "colors.inc"
     include "ram.inc"
 
 ; ---- states
@@ -28,6 +29,8 @@ EN_BOSS     = 6
 EN_PICKUP   = 7         ; energy capsule left by a dead enemy (HP 0)
 EN_BOOM     = 8         ; the explosion of a dead enemy (HP 0)
 BOOM_TIME   = 16
+BLAST       = $F0       ; shotT of a detonating dynamite
+BLAST_END   = $F8
 HEAL        = 2         ; HP per capsule
 KNOCK       = 50        ; pushed back while pinv is at least this (it starts at 60)
 HELMET_OPEN = 64        ; frames closed out of 128
@@ -35,6 +38,31 @@ HELMET_OPEN = 64        ; frames closed out of 128
     MAC SFXLENGTHS      ; frames per sound effect, in SFX_ order
         .byte 8,  10, 10, 5,  18, 30, 8,  3
     ENDM
+
+; ---- TIM64T values for the blank areas, chosen to expire in mid line
+    IFCONST PAL50
+T_VBLANK    = 72            ; 25 more lines than NTSC above the picture
+T_VPLAY     = 72
+T_OVER      = 65            ; and 25 below
+T_OPLAY     = 69
+MUS_FRAMES  = 5             ; same tempo at 50 frames a second
+    ELSE
+T_VBLANK    = 43
+T_VPLAY     = 44
+T_OVER      = 35
+T_OPLAY     = 39
+MUS_FRAMES  = 6
+    ENDIF
+
+; ---- weapons
+W_BOMB      = 1
+W_QUAKE     = 2
+W_PETALS    = 3
+W_SONAR     = 4
+W_STORM     = 5
+W_STAR      = 6
+W_DYNAMITE  = 7
+W_CHAIN     = 8
 
 ; ---- buttons / pressed bits
 BTN_FIRE    = $01
@@ -52,9 +80,9 @@ P_LADDER    = 2
 
 MAX_HP      = 8
 BOSS_HP     = 16
-COL_ENERGY  = $1A       ; player energy bar: yellow
-COL_BOSS    = $0E       ; boss bar: white
-COL_LOST    = $42       ; lost part of both: red
+COL_ENERGY  = C_1A       ; player energy bar: yellow
+COL_BOSS    = C_0E       ; boss bar: white
+COL_LOST    = C_42       ; lost part of both: red
 
 ; ---- every bank carries this block at $FFE0. The 2600 may power up in any bank,
 ; so each one has the reset vectors and a stub that switches to the home bank.
@@ -94,12 +122,17 @@ HOMESPOT    = $FFF4+HOME
     ENDM
 
 ; ---- rooms. Every room bank holds the same loader with their own tables.
+; tx = 0: copy the room, 1: only set the disappearing blocks. ty = their phase.
     MAC LOADER
         ldx idx             ; room index inside this bank
         lda RoomLo{1},x
         sta tmp
         lda RoomHi{1},x
         sta tmp2
+        lda tx
+        beq .copy
+        jmp .blocks
+.copy
         ldy #0
         lda (tmp),y
         sta ladderX
@@ -139,6 +172,27 @@ HOMESPOT    = $FFF4+HOME
         stx RowIds+22       ; any value would do, 0 ends the kernel
         lda #0
         sta RowIds+22
+.blocks
+        ldy #39             ; two entries: half row, id in phase 0, in phase 1
+.block
+        lda (tmp),y
+        bmi .none
+        tax
+        sty tx
+        lda ty
+        beq .phase0
+        iny
+.phase0
+        iny
+        lda (tmp),y
+        sta RowIds,x
+        ldy tx
+.none
+        iny
+        iny
+        iny
+        cpy #45
+        bne .block
         rts
     ENDM
 
@@ -151,11 +205,11 @@ HOMESPOT    = $FFF4+HOME
     STUB 1
     BANK 2
     include "screens.asm"
-    include "savekey.asm"
     include "music.asm"
     STUB 2
     BANK 3
     include "actors.asm"
+    include "savekey.asm"
     STUB 3
     BANK 4
 LoadRoom4 subroutine

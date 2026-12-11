@@ -8,7 +8,7 @@ from pathlib import Path
 
 COLS, ROWS = 20, 11
 HALVES = ROWS * 2
-ROOM_SIZE = 39
+ROOM_SIZE = 45
 MAX_ROWS = 128
 ENEMY_TYPES = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5}
 ARMORED = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5}
@@ -46,7 +46,7 @@ def parse(path):
 # ---------------------------------------------------------------- half rows
 
 
-def half_row(cells, top, ladder_col, opened):
+def half_row(cells, top, ladder_col, opened, phase=0):
     """One 8-line strip: (40 playfield pixels, wall, floor, spike, ladder)."""
     pix, wall, floor, spike, ladder = [], [], [], [], 0
     for c, ch in enumerate(cells):
@@ -59,6 +59,9 @@ def half_row(cells, top, ladder_col, opened):
         elif ch in "=T":
             if top:
                 p, f = (1, 1), 1
+        elif ch in "xo":                # disappearing block, drawn dashed
+            if top and ch == "xo"[phase]:
+                p, f = (1, 0), 1
         elif ch == "^":
             p = (1, 0) if top else (1, 1)
             s = 1
@@ -118,7 +121,7 @@ def reachable(rows, targets):
     def stand(c, r):
         if solid(c, r) or ch(c, r) == "^":
             return False
-        return ch(c, r + 1) in "#=THD" or ch(c, r) in "HT"
+        return ch(c, r + 1) in "#=THDxo" or ch(c, r) in "HT"
 
     start = next((c, r) for r in range(ROWS) for c in range(COLS)
                  if rows[r][c] == "P")
@@ -175,6 +178,19 @@ def door_row(grid, boss, where):
     return r
 
 
+def blocks(grid, rows, boss, door, ladder_col, where):
+    """(half row, id in phase 0, id in phase 1) for up to two rows of blocks."""
+    where_rows = [r for r, line in enumerate(grid) if "x" in line or "o" in line]
+    if len(where_rows) > 2 or (boss and where_rows):
+        sys.exit(f"{where}: blocks go in at most two rows of a normal room")
+    out = []
+    for r in where_rows:
+        if 2 * door <= 2 * r < 2 * door + 4:
+            sys.exit(f"{where}: no blocks level with the door")
+        out += [2 * r] + [rows.get(half_row(grid[r], True, ladder_col, False, p)) for p in (0, 1)]
+    return out + [255, 0, 0] * (2 - len(where_rows))
+
+
 def build_room(room, rows, level, number):
     grid = room["rows"]
     where = f"level {level+1} room {number+1}"
@@ -223,7 +239,7 @@ def build_room(room, rows, level, number):
             rec += [t, c * 8, r * 8]
         else:
             rec += [0, 0, 0]
-    rec += ids + opened + [2 * door]
+    rec += ids + opened + [2 * door] + blocks(grid, rows, room["boss"], door, ladder_col, where)
     assert len(rec) == ROOM_SIZE
     return rec
 
@@ -362,6 +378,25 @@ def byte_lines(values, per=12):
                    for i in range(0, len(values), per))
 
 
+def marks_inc(stages):
+    """The title screen's stage marks: two playfield pixels each."""
+    where, every = [], [0] * 6
+    for i in range(stages):
+        for p in (3 * i + 1, 3 * i + 2):
+            half, q = divmod(p, 20)
+            if q < 4:
+                reg, mask = 0, 0x10 << q
+            elif q < 12:
+                reg, mask = 1, 0x80 >> (q - 4)
+            else:
+                reg, mask = 2, 1 << (q - 12)
+            where.append((half * 3 + reg, mask))
+            every[half * 3 + reg] |= mask
+    return ("PipByte:\n" + byte_lines([w[0] for w in where])
+            + "PipMask:\n" + byte_lines([w[1] for w in where])
+            + "PipAll:\n" + byte_lines(every))
+
+
 def main():
     levels_path, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -434,6 +469,7 @@ def main():
                              "LogoPF0R", "LogoPF1R", "LogoPF2R"]):
         txt += f"{reg}:\n" + byte_lines([logo[y][i] for y in range(4, -1, -1)])
     (out / "text.inc").write_text(txt)
+    (out / "marks.inc").write_text(marks_inc(len(levels)))
     (out / "hero.inc").write_text(hero_inc(Path(levels_path).parent.parent / "art/hero.txt"))
 
     print(f"gen: {len(levels)} levels, {sum(map(len, recs))} rooms, {n} half rows")

@@ -88,6 +88,8 @@ Shoot subroutine
     sbc #2
 .set
     sta sx
+    lda #0
+    sta shotT
     lda py
     clc
     adc #3
@@ -98,25 +100,142 @@ Shoot subroutine
     rts
 
 ; per weapon: pixels per frame
-ShotSpeed:  .byte 3,   2,   4,   2,   3,   3,   4,   2,   3
+;           buster bomb quake petals sonar storm star dynamite chain
+ShotSpeed:  .byte 3,   2,   4,     2,    3,    3,   4,     2,    4
+
 UpdateShots subroutine
     lda sx
-    beq .enemy
+    bne .shot
+    jmp EnemyShot
+.shot
+    inc shotT
+    lda shotT
+    cmp #BLAST
+    bcc .flying
+    cmp #BLAST_END          ; the dynamite stays where it went off
+    bcc .still
+    lda #0
+    sta sx
+.still
+    jmp EnemyShot
+.flying
+    ldx weapon
+    cpx #W_BOMB
+    bne .n1
+    lsr                     ; lobbed: up, over, and down
+    lsr
+    cmp #8
+    bcc .arc
+    lda #7
+.arc
+    tax
+    lda sy
+    clc
+    adc BombArc,x
+    jmp .vertical
+.n1
+    cpx #W_QUAKE
+    bne .n2
+    cmp #12                 ; flies a little, then runs along the ground
+    bcc .move
+    jsr FallToFloor
+    jsr FallToFloor
+    jmp .checkY
+.n2
+    cpx #W_PETALS
+    bne .n3
+    lsr                     ; weaves up and down
+    lsr
+    and #7
+    tax
+    lda sy
+    clc
+    adc PetalWave,x
+    jmp .vertical
+.n3
+    cpx #W_STORM
+    bne .n4
+    ldx #2                  ; steers toward the first enemy standing
+.seek
+    lda enHP,x
+    bne .found
+    dex
+    bpl .seek
+    bmi .move
+.found
+    ldy RecordAt3,x
+    lda enY,y
+    clc
+    adc #3
+    cmp sy
+    beq .move
+    bcs .lower
+    dec sy
+    bcc .move
+.lower
+    inc sy
+    bne .move
+.n4
+    cpx #W_STAR
+    bne .n5
+    cmp #24                 ; boomerang: out and back to the player
+    bne .back
+    jsr TurnShot
+.back
+    lda shotT
+    cmp #24
+    bcc .move
+    lda sx
+    sec
+    sbc px
+    clc
+    adc #3
+    cmp #10
+    bcc .gone
+    bcs .move
+.n5
+    cpx #W_CHAIN
+    bne .move
+    cmp #14                 ; lashes out and snaps back
+    bne .chain
+    jsr TurnShot
+.chain
+    lda shotT
+    cmp #28
+    bcs .gone
+    bcc .move
+.vertical
+    sta sy
+.checkY
+    lda sy
+    cmp #86
+    bcs .gone
+.move
+    lda sx
     clc
     adc sdx
     sta sx
     cmp #8
-    bcc .killS
+    bcc .gone
     cmp #152
-    bcs .killS
+    bcs .gone
+    ldx weapon
+    cpx #W_SONAR            ; passes through walls
+    beq EnemyShot
     sta tx
     lda sy
     jsr AIsWall
-    beq .enemy
-.killS
+    beq EnemyShot
+    ldx weapon
+    cpx #W_DYNAMITE
+    bne .gone
+    jsr Detonate
+    jmp EnemyShot
+.gone
     lda #0
     sta sx
-.enemy
+    ; fall through
+EnemyShot
     lda ex
     beq .done
     clc
@@ -135,6 +254,43 @@ UpdateShots subroutine
     sta ex
 .done
     rts
+
+; the dynamite goes off where it is
+Detonate subroutine
+    lda #BLAST
+    sta shotT
+    lda #SFX_DIE
+    jmp APlaySfx
+
+TurnShot subroutine
+    lda #0
+    sec
+    sbc sdx
+    sta sdx
+    rts
+
+; the quake wave drops a pair unless it has ground under it
+FallToFloor subroutine
+    lda sy
+    clc
+    adc #2
+    and #3
+    bne .fall
+    lda sx
+    sta tx
+    lda sy
+    clc
+    adc #2
+    jsr AIsFloor
+    bne .done
+.fall
+    inc sy
+.done
+    rts
+
+BombArc:    .byte -1, -1, 0, 0, 1, 1, 2, 2
+PetalWave:  .byte -2, -1, 0, 1, 2, 1, 0, -1
+RecordAt3:  .byte 0, 3, 6
 
     include "enemies.asm"
 

@@ -1,9 +1,10 @@
 ; ==============================================================================
-; Bank 2 - SaveKey (24LC256 on the RIGHT port: SDA = pin 3, SCL = pin 4)
+; Bank 3 - SaveKey (24LC256 on the RIGHT port: SDA = pin 3, SCL = pin 4)
 ; I2C primitives from the author's S.A.V.I.O.R. kernel. A line is pulled low by
 ; making its SWACNT bit an output (the SWCHA latch stays 0), released otherwise.
 ;
-; Record at SK_ADDR, 4 bytes: 'R', 'K', stages beaten, checksum.
+; Record at SK_ADDR, 5 bytes: 'R', 'L', one bit per stage beaten (2 bytes),
+; checksum. The older 'R', 'K', stages beaten, checksum is still read.
 ; $7F40 does not clash with S.A.V.I.O.R. ($7F80/$7FE0). Before a public release
 ; ask for a slot in the AtariVox/SaveKey address list.
 ; ==============================================================================
@@ -15,10 +16,10 @@ SK_ADDR_H   = $7F
 SK_ADDR_L   = $40
 SK_CTRL_W   = $A0
 SK_CTRL_R   = $A1
-SK_LEN      = 4
+SK_LEN      = 5
 
 ; scratch, dead on the screens where the key is accessed
-SkBuf       = p0g       ; 4 bytes
+SkBuf       = p0g       ; 5 bytes
 SkB         = p1m
 SkT         = p1m+1
 SkL         = m0m
@@ -132,10 +133,11 @@ SkAddress subroutine
     sec
     rts
 
-; cleared = the saved value, 0 when there is no key or no valid record
+; beaten = the saved stages, none when there is no key or no valid record
 SaveLoad subroutine
     lda #0
-    sta cleared
+    sta beaten
+    sta beaten+1
     jsr SkAddress
     bcs .done
     jsr SkRestart
@@ -157,16 +159,36 @@ SaveLoad subroutine
     bne .done
     lda SkBuf+1
     cmp #'K
+    beq .old
+    cmp #'L
     bne .done
+    lda SkBuf+2
+    eor SkBuf+3
+    eor #$A5
+    cmp SkBuf+4
+    bne .done
+    lda SkBuf+2
+    sta beaten
+    lda SkBuf+3
+    sta beaten+1
+.done
+    rts
+.old                        ; a count: stages 1..n were beaten
     lda SkBuf+2
     eor #$A5
     cmp SkBuf+3
     bne .done
-    lda SkBuf+2
-    cmp #LEVEL_COUNT+1
+    ldx SkBuf+2
+    cpx #LEVEL_COUNT+1
     bcs .done
-    sta cleared
-.done
+    cpx #0
+    beq .done
+.bit
+    sec
+    rol beaten
+    rol beaten+1
+    dex
+    bne .bit
     rts
 
 ; Never run. Stella plugs a SaveKey into the right port only when the ROM holds
@@ -177,12 +199,15 @@ SaveLoad subroutine
 SaveStore subroutine
     lda #'R
     sta SkBuf
-    lda #'K
+    lda #'L
     sta SkBuf+1
-    lda cleared
+    lda beaten
     sta SkBuf+2
-    eor #$A5
+    lda beaten+1
     sta SkBuf+3
+    eor beaten
+    eor #$A5
+    sta SkBuf+4
     jsr SkAddress
     bcs .done
     ldy #0

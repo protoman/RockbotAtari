@@ -3,7 +3,7 @@
 import random
 import sys
 
-from emu import Emu
+from emu import ROOT, Emu
 
 ROOMS = (3, 3, 4, 4, 5, 5, 6, 6, 4, 4, 5, 5, 6)
 failed = []
@@ -116,8 +116,8 @@ def boss_and_save():
     e.run(150)
     check("beating a boss gives its weapon", e["owned"] == 1 and e["state"] == 2,
           (e["owned"], e["state"]))
-    check("SaveKey record written", bytes(e.key.mem[0x7F40:0x7F44]) == b"RK\x01\xa4",
-          bytes(e.key.mem[0x7F40:0x7F44]))
+    check("SaveKey record written", bytes(e.key.mem[0x7F40:0x7F45]) == b"RL\x01\x00\xa4",
+          bytes(e.key.mem[0x7F40:0x7F45]))
     e.run(80)
     e.tap("fire")
     e.run(3)
@@ -132,11 +132,11 @@ def boss_and_save():
     e = Emu()
     e.key = key
     e.run(4)
-    check("SaveKey read at power on", e["cleared"] == 1 and e["level"] == 1,
-          (e["cleared"], e["level"]))
+    check("SaveKey read at power on", e["beaten"] == 1 and e["level"] == 1,
+          (e["beaten"], e["level"]))
     e = Emu(savekey=False)
     e.run(4)
-    check("boots without a SaveKey", e["cleared"] == 0 and e["state"] == 0)
+    check("boots without a SaveKey", e["beaten"] == 0 and e["state"] == 0)
 
 
 def armored():
@@ -302,6 +302,114 @@ def drops_and_hits():
           (e["px"], e["pdir"]))
 
 
+def weapons():
+    def fire(weapon, level=0, room=1, x=None, frames=60, clear=True):
+        e = start()
+        goto(e, level, room)
+        if clear:
+            kill_all(e)
+        if x is not None:
+            e["px"] = x
+        e["weapon"], e["owned"], e["pdir"] = weapon, 255, 0
+        e.frame()
+        e.frame("fire")
+        path = []
+        for _ in range(frames):
+            if e["sx"]:
+                path.append((e["sx"], e["sy"]))
+            e["pinv"] = 200
+            e.frame()
+        return e, path
+
+    _, straight = fire(0)
+    check("the buster flies level", len({y for _, y in straight}) == 1, straight[:3])
+    _, bomb = fire(1)
+    ys = [y for _, y in bomb]
+    check("the bomb is lobbed", min(ys) < ys[0] - 4 and ys[-1] > ys[0], ys)
+    _, quake = fire(2, 0, 2, x=32, frames=80)
+    check("the quake runs on the floor", quake[-1][1] >= quake[0][1], quake[-4:])
+    _, petals = fire(3)
+    ys = [y for _, y in petals]
+    check("the petals weave", max(ys) - min(ys) >= 4, ys)
+    _, sonar = fire(4, 2, 2, x=16)
+    check("the sonar goes through walls", sonar[-1][0] >= 145, sonar[-3:])
+    _, star = fire(6)
+    xs = [x for x, _ in star]
+    check("the star comes back", max(xs) - xs[-1] > 40 and xs.index(max(xs)) < len(xs) - 5, xs[-5:])
+    _, chain = fire(8)
+    xs = [x for x, _ in chain]
+    check("the chain snaps back", max(xs) - xs[0] <= 60 and xs[-1] < max(xs), xs)
+
+    # two enemies side by side: one dynamite stick takes both
+    e = start()
+    goto(e, 0, 1)
+    base, hp = e.sym["enRec"] - 0x80, e.sym["enHP"] - 0x80
+    for i in range(3):
+        e.ram[base + 3 * i] = 5 if i < 2 else 0         # turrets
+        e.ram[base + 3 * i + 1] = e["px"] + 32 + 12 * i
+        e.ram[base + 3 * i + 2] = e["py"]
+        e.ram[hp + i] = 2 if i < 2 else 0
+    e["weapon"], e["owned"], e["pinv"] = 7, 255, 250
+    e.frame()
+    e.frame("fire")
+    e.run(40)
+    check("dynamite takes out both enemies", (e.ram[hp], e.ram[hp + 1]) == (0, 0),
+          (e.ram[hp], e.ram[hp + 1]))
+
+
+def blocks():
+    e = start()
+    goto(e, 9, 0)                               # castle 2: a block makes one step
+    kill_all(e)
+    rows = lambda: tuple(e.ram[e.sym["RowIds"] - 0x80 + h] for h in range(22))
+    seen = set()
+    for _ in range(600):
+        e.frame()
+        seen.add((e["frame"] >> 7, rows()))
+    check("disappearing blocks come and go", len(seen) == 2 and len({r for _, r in seen}) == 2,
+          len(seen))
+    while e["frame"] & 0x80:
+        e.frame()
+    e["px"], e["py"], e["pstate"] = 72, 40, 1   # stand on it (row 6)
+    e.run(3)
+    stood = e["py"]
+    e.run(150)
+    check("the player drops when the block goes", stood == 40 and e["py"] > 40, (stood, e["py"]))
+
+
+def title_marks():
+    colours = []
+    for save in (b"RL\x00\x00\xa5", b"RL\x05\x10" + bytes([0x05 ^ 0x10 ^ 0xA5])):
+        e = Emu()
+        e.key.mem[0x7F40:0x7F45] = save
+        e.run(6)
+        e.log = []
+        e.run(1)
+        marks = [v for _, _, reg, v in e.log if reg in (0x0D, 0x0E, 0x0F)]
+        colours.append(marks)
+        check("title keeps 262 lines with the marks", e.frames[-1][0] == 262, e.frames[-1][0])
+    check("beaten stages are marked", colours[0] != colours[1])
+
+
+def pal_versions():
+    for name, lines in (("PAL60", 262), ("PAL50", 312)):
+        rom = ROOT / f"bin/rockbot_{name}.bin"
+        e = Emu(rom=rom)
+        seen = set()
+        e.run(4)
+        seen |= {e.frame()[0] for _ in range(20)}
+        e.tap("fire")
+        e.run(3)
+        seen |= {e.frame()[0] for _ in range(200)}
+        check(f"{name}: {lines} lines on the title and in game", seen == {lines} and e["state"] == 1,
+              (seen, e["state"]))
+        goto(e, 0, 2)
+        e["enHP"] = 0
+        seen = {e.frame()[0] for _ in range(300)}
+        check(f"{name}: {lines} lines through a boss win", seen == {lines} and e["state"] == 2,
+              (seen, e["state"]))
+
+
 def weapon_switch():
     e = start()
     e["owned"] = 3
@@ -357,13 +465,22 @@ def castle():
     check("a castle boss gives no weapon", e["state"] == 2 and e["owned"] == owned,
           (e["state"], e["owned"]))
     check("stage done screen keeps 262 lines", e.frame()[0] == 262)
-    check("castle progress is saved", e.key.mem[0x7F42] == 9, e.key.mem[0x7F42])
+    check("castle progress is saved", e.key.mem[0x7F43] == 1, e.key.mem[0x7F42:0x7F44])
     key = e.key
     e = Emu()
     e.key = key
     e.run(4)
-    check("castle progress is read back", (e["cleared"], e["level"]) == (9, 9),
-          (e["cleared"], e["level"]))
+    beaten = lambda e: e.ram[e.sym["beaten"] - 0x80] | e.ram[e.sym["beaten"] - 0x7F] << 8
+    check("castle progress is read back", (beaten(e), e["level"]) == (0x100, 9),
+          (beaten(e), e["level"]))
+
+    old = Emu().key                             # a save made by an earlier ROM
+    old.mem[0x7F40:0x7F44] = b"RK" + bytes([5, 5 ^ 0xA5])
+    e = Emu()
+    e.key = old
+    e.run(4)
+    check("an old save is converted", (beaten(e), e["level"]) == (0x1F, 5),
+          (beaten(e), e["level"]))
 
     e = start()
     goto(e, 12, 5)                              # Dr. Destrin
@@ -433,7 +550,7 @@ def fuzz(frames):
                 elif f > 2 and lines != 262:
                     bad.append((level + 1, room + 1, lines))
     check("262 lines in every room under random input", not bad, bad[:5])
-    for units, name in ((43, "VBLANK"), (35, "overscan")):
+    for units, name in ((44, "VBLANK"), (39, "overscan")):
         used, room_for = e.work[units], (units - 1) * 64
         check(f"{name} logic fits", used < room_for, f"worst {used} of {room_for} cycles")
 
@@ -452,6 +569,10 @@ if __name__ == "__main__":
     hit_points()
     landing()
     drops_and_hits()
+    weapons()
+    blocks()
+    title_marks()
+    pal_versions()
     castle()
     kernel_timing()
     fuzz(600 if "all" in sys.argv else 60)

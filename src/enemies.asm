@@ -604,27 +604,41 @@ Collisions subroutine
     jmp .next
 .live
     jsr EnemyBox
-    ; ---- player shot
+    ; ---- player shot (a blast reaches further: tx sideways, half that up and down)
     lda sx
     beq .body
+    lda #0
+    sta tx
+    lda shotT
+    cmp #BLAST
+    bcc .point
+    lda #20
+    sta tx
+.point
+    lda sx
     clc
     adc #3
+    adc tx
     cmp tmp
     bcc .body
     lda tmp
     clc
     adc tmp2
+    adc tx
     cmp sx
     bcc .body
+    lsr tx
     lda sy
+    sec
+    sbc tx
     sta ty
-    clc
-    adc #1
+    lda sy
+    sec
+    adc tx
     jsr VOverlap
     bcc .body
-    lda #0
-    sta sx
     jsr HitEnemy
+    jsr ShotHit
     ldx idx
     lda enHP,x
     beq .next
@@ -732,8 +746,39 @@ HurtPlayer subroutine
 .done
     rts
 
+; what becomes of the shot after touching an enemy
+ShotHit subroutine
+    lda weapon
+    cmp #W_QUAKE            ; the wave and the star carry on
+    beq .done
+    cmp #W_STAR
+    beq .done
+    cmp #W_DYNAMITE
+    bne .stop
+    lda shotT
+    cmp #BLAST
+    bcs .done
+    jmp Detonate
+.stop
+    lda #0
+    sta sx
+.done
+    rts
+
 ; the player's shot reached enemy X (record Y)
 HitEnemy subroutine
+    lda weapon              ; what stays on screen must not hit every frame
+    cmp #W_QUAKE
+    beq .once
+    cmp #W_STAR
+    beq .once
+    cmp #W_DYNAMITE
+    bne .first
+.once
+    lda enHurt,x
+    beq .first
+    rts
+.first
     lda enType,y
     lsr
     lsr
@@ -770,9 +815,19 @@ HitEnemy subroutine
     lda #0
     beq .store
 .one
+    lda weapon              ; dynamite and the chain hit twice as hard
+    cmp #W_DYNAMITE
+    bcs .two
     lda enHP,x
     sec
     sbc #1
+    bcs .store
+.two
+    lda enHP,x
+    sec
+    sbc #2
+    bcs .store
+    lda #0
 .store
     sta enHP,x
     bne .hurt

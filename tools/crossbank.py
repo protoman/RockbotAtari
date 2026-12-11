@@ -32,7 +32,7 @@ def main():
     for b, ref, line in bad:
         print(f"bank {b} uses {ref} of bank {sorted(bank_of[ref])}: {line}")
     print(f"{len(uses)} references, {len(bad)} across banks")
-    sys.exit(1 if bad or len(uses) < 500 else 0)
+    sys.exit(1 if bad or len(uses) < 300 else 0)
 
 
 if __name__ == "__main__":

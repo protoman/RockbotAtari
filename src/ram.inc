@@ -24,7 +24,7 @@ level       ds 1        ; 0..7
 room        ds 1
 weapon      ds 1        ; 0 = buster, 1..8 = boss weapons
 owned       ds 1        ; bit n-1 = weapon n
-cleared     ds 1        ; stages beaten (what the SaveKey keeps)
+beaten      ds 2        ; one bit per stage beaten (what the SaveKey keeps)
 savePend    ds 1
 buttons     ds 1        ; held (see BTN_*)
 pressed     ds 1        ; went down this frame
@@ -48,6 +48,7 @@ pwalk       ds 1
 sx          ds 1
 sy          ds 1
 sdx         ds 1
+shotT       ds 1        ; age of the player's shot; BLAST.. = dynamite going off
 ex          ds 1
 ey          ds 1
 edx         ds 1

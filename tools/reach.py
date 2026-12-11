@@ -30,18 +30,21 @@ def call(e, routine):
 def search(e, goal, towards, limit=3000):
     """Best first search over the places the player can stand on or hang from.
     goal(e) is asked after every frame; towards(node) orders the search."""
-    start = tuple(e[n] for n in STATE)
-    seen = {start[:3]}
+    start = tuple(e[n] for n in STATE) + (0,)
+    seen = {start[:3] + (0,)}
     todo = [(0, 0, start)]
     count = 0
     while todo and count < limit:
         _, _, node = heapq.heappop(todo)
-        for held, delay, length in actions(node[2]):
+        moves = list(actions(node[2]))
+        if e.blocks:                            # standing still until they change
+            moves.append((None, 0, 0))
+        for held, delay, length in moves:
             found = run(e, node, held, delay, length, goal)
             if found == "goal":
                 return True
-            if found and found[:3] not in seen:
-                seen.add(found[:3])
+            if found and found[:3] + found[-1:] not in seen:
+                seen.add(found[:3] + found[-1:])
                 count += 1
                 heapq.heappush(todo, (towards(found), count, found))
     return False
@@ -87,12 +90,16 @@ def enemies_exposed(e, grid):
     e.mpu.sp = 0xFF
     missing = {(c, r) for r, line in enumerate(grid) for c, ch in enumerate(line)
                if ch in "1245abde"}
+    level = e["level"]
+    weapon = (level - 1) % 8 + 1            # what armoured enemies take
+    reach = {2: 6, 8: 7}.get(weapon, 20)    # in columns, for the short weapons
 
     def shot(e):
         row = (e["py"] + 3) // 8
         mine = (e["px"] + 3) // 8
         for c, r in list(missing):
-            if r == row and "#" not in grid[r][min(mine, c):max(mine, c)]:
+            limit = reach if grid[r][c] in "abde" else 20
+            if r == row and abs(mine - c) <= limit and "#" not in grid[r][min(mine, c):max(mine, c)]:
                 missing.discard((c, r))
         return not missing
 
@@ -100,6 +107,14 @@ def enemies_exposed(e, grid):
         search(e, shot, lambda n: min(abs(n[1] - r * 8) for _, r in missing | {(0, 9)}),
                limit=600)
     return sorted(missing)
+
+
+def room_blocks(e, level, room):
+    """[(half row, (id in phase 0, id in phase 1))] from the room record."""
+    bank = 7 if level < 4 else 6 if level < 8 else 4
+    at = bank * 4096 + (e.sym[f"Room_{level+1}_{room+1}"] & 0xFFF) + 39
+    rec = e.rom[at:at + 6]
+    return [(rec[i], (rec[i + 1], rec[i + 2])) for i in (0, 3) if rec[i] < 22]
 
 
 def prepare(e):
@@ -128,6 +143,11 @@ def actions(pstate):
 def run(e, node, held, delay, length, goal):
     for name, v in zip(STATE, node):
         e[name] = v
+    phase = node[-1]
+    if held is None:
+        phase, held, length = 1 - phase, 0, 1
+    for half, ids in e.blocks:
+        e.ram[e.sym["RowIds"] - 0x80 + half] = ids[phase]
     e["php"], e["pdead"] = 8, 0
     jump, release = held & JUMP, held & 0x100
     held &= 0xF0
@@ -146,7 +166,7 @@ def run(e, node, held, delay, length, goal):
             return "goal"
         done = f + 1 >= length if not jump else f > 2
         if done and e["pstate"] != P_AIR:
-            return tuple(e[n] for n in STATE)
+            return tuple(e[n] for n in STATE) + (phase,)
     return None
 
 
@@ -164,6 +184,7 @@ def main():
                 continue
             e = start()
             goto(e, level, room)
+            e.blocks = room_blocks(e, level, room)
             where = f"level {level+1} room {room+1}"
             if data["boss"]:
                 ok, missing = core_exposed(e, data["rows"])
@@ -177,6 +198,7 @@ def main():
                     print(f"{where}: cannot shoot the enemies at {missing}", flush=True)
                 e = start()
                 goto(e, level, room)
+                e.blocks = room_blocks(e, level, room)
                 if not door_reachable(e):
                     bad += 1
                     print(f"{where}: door not reached", flush=True)

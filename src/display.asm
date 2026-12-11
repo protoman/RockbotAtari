@@ -235,12 +235,12 @@ SetupDisplay subroutine
     bne .notCapsule
     lda frame               ; the capsule twinkles
     and #8
-    ora #$C6
+    ora #C_C6
     bne .tint
 .notCapsule
     cmp #EN_BOOM
     bne .armour
-    lda #$2E
+    lda #C_2E
     bne .tint
 .armour
     lsr
@@ -253,13 +253,13 @@ SetupDisplay subroutine
     ldx shown
     jmp .tint
 .grey
-    lda #$0A
+    lda #C_0A
 .tint
     sta tmp
     lda enHurt,x
     and #2
     beq .col
-    lda #$0F
+    lda #C_0F
     sta tmp
 .col
     lda tmp
@@ -375,8 +375,8 @@ RecOfs subroutine
 ; per weapon: NUSIZ0 missile width, colour
 ShotWidth:  .byte $10, $30, $20, $30, $30, $20, $20, $30, $10
 WeaponColor:
-    .byte $66, $46, $F6, $5C, $9C, $1C, $8A, $38, $C8
-BossColor:  .byte $46, $2A, $5C, $9A, $1C, $6C, $36, $CA, $36, $C8, $1E, $FA, $44
+    .byte C_66, C_46, C_F6, C_5C, C_9C, C_1C, C_8A, C_38, C_C8
+BossColor:  .byte C_46, C_2A, C_5C, C_9A, C_1C, C_6C, C_36, C_CA, C_36, C_C8, C_1E, C_FA, C_44
 WalkFrames:     .byte 1, 0, 2, 0
 RecordAt:       .byte 0, 3, 6
 PlayerFrameLo:  .byte <SprPlStand, <SprPlRun, <SprPlRun2, <SprPlJump, <SprPlClimb, <SprBoom, <SprBoom2
