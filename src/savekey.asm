@@ -169,6 +169,10 @@ SaveLoad subroutine
 .done
     rts
 
+; Never run. Stella plugs a SaveKey into the right port only when the ROM holds
+; the opening bytes of the usual i2c.inc driver, which this one does not use.
+    .byte $a9,$08,$8d,$80,$02,$a9,$0c,$8d,$81
+
 ; write the record. The chip finishes its write cycle by itself.
 SaveStore subroutine
     lda #'R

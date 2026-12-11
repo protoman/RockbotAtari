@@ -229,7 +229,7 @@ EnterTitle subroutine
     lda cleared             ; preselect the first stage not beaten yet
     cmp #LEVEL_COUNT
     bcc .ok
-    lda #0
+    lda #LEVEL_COUNT-1      ; all beaten: the last stage
 .ok
     sta level
     rts
@@ -703,6 +703,10 @@ PlayerPhysics subroutine
     sta vy
     sta vyf
     sta pyf
+    lda sfxT                ; a small pop, unless something else is sounding
+    bne .hazards
+    lda #SFX_LAND
+    jsr PlaySfx
 .hazards
     lda py
     cmp #80

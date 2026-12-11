@@ -243,6 +243,21 @@ def hit_points():
           (e["level"], e["php"]))
 
 
+def landing():
+    e = start()
+    e.run(30)
+    check("standing still is silent", e["sfxT"] == 0, e["sfxT"])
+    e.tap("up")
+    for _ in range(120):
+        e.frame()
+        if e["pstate"] == 1:
+            break
+    check("landing from a jump pops", (e["sfxId"], e["sfxT"] > 0) == (7, True),
+          (e["sfxId"], e["sfxT"]))
+    e.run(20)
+    check("the pop is short", e["sfxT"] == 0 and e.tia[0x19] == 0, e["sfxT"])
+
+
 def weapon_switch():
     e = start()
     e["owned"] = 3
@@ -391,6 +406,7 @@ if __name__ == "__main__":
     fanfare()
     weapon_switch()
     hit_points()
+    landing()
     castle()
     kernel_timing()
     fuzz(600 if "all" in sys.argv else 60)
