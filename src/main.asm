@@ -19,6 +19,7 @@ ST_TITLE    = 0
 ST_PLAY     = 1
 ST_GET      = 2
 ST_END      = 3
+ST_WALK     = 4         ; the walk before the end screen
 
 EN_HELMET   = 1
 EN_WALKER   = 2
@@ -210,6 +211,7 @@ HOMESPOT    = $FFF4+HOME
     BANK 3
     include "actors.asm"
     include "savekey.asm"
+    include "walk.asm"
     STUB 3
     BANK 4
 LoadRoom4 subroutine

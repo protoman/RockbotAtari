@@ -28,6 +28,8 @@ stage is a one on one boss fight; beating the boss gives you its weapon.
   ground through enemies, the petals weave, the sonar passes walls, the storm
   steers to an enemy, the star returns like a boomerang, dynamite blasts
   everything nearby and the chain is short but strong.
+- After the last boss the robot walks home along a pier while the day turns to night,
+  with three layers scrolling at their own speeds; fire skips it.
 - Each stage has its own bass line; sound effects have the other channel.
 - A killed enemy sometimes leaves a capsule worth 2 HP.
 - Dashed blocks come and go every two seconds.
@@ -96,6 +98,7 @@ in its game properties.
 | `src/screens.asm`  | bank 2: title, weapon and ending screens              |
 | `src/music.asm`    | bank 2: music player                                  |
 | `src/savekey.asm`  | bank 3: SaveKey                                       |
+| `src/walk.asm`     | bank 3: the ending walk                               |
 | `tools/music.py`   | title theme and weapon fanfare, written out as notes  |
 | `src/colors.inc`   | every colour, for NTSC and PAL                        |
 | `src/main.asm`     | bank layout; room data lives in banks 6 and 7         |

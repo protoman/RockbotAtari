@@ -43,6 +43,8 @@ MainLoop subroutine
     lda state
     beq .music
     cmp #ST_GET
+    beq .music
+    cmp #ST_WALK
     bne .sfx
 .music
     FAR 2, MusicTick        ; title theme or weapon fanfare
@@ -67,6 +69,12 @@ MainLoop subroutine
     FAR 1, GameKernel
     jmp .overscan
 .screen
+    lda state
+    cmp #ST_WALK
+    bne .text
+    FAR 3, WalkKernel
+    jmp .overscan
+.text
     FAR 2, ScreenKernel
     jmp .overscan
 
@@ -179,8 +187,13 @@ Overscan subroutine
     jmp Play
 .msg
     cmp #ST_GET
-    bne .ending
+    bne .walk
     jmp WeaponGet
+.walk
+    cmp #ST_WALK
+    bne .ending
+    FAR 3, WalkUpdate
+    rts
 .ending
     ; ending
     lda timer
@@ -289,12 +302,11 @@ WeaponGet subroutine
     lda level
     cmp #LEVEL_COUNT-1
     bcc .next
-    lda #0
-    sta AUDV1               ; the fanfare may still be playing
-    lda #ST_END
+    lda #ST_WALK
     sta state
-    lda #90
-    sta timer
+    lda #0
+    jsr StartMusic          ; the title theme again, for the walk
+    FAR 3, WalkInit
 .done
     rts
 .next
