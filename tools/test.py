@@ -192,6 +192,17 @@ def music():
         last = e["sfxT"]
     check("a bass line plays in game", len(notes) >= 5 and 0 < silent < 256, (notes, silent))
     check("the other channel is left to the effects", quiet_sfx)
+    tunes = set()
+    for level in range(13):
+        e["level"] = level                      # the music only reads this
+        while e["frame"] != 255:
+            e.frame()
+        tune = []
+        for step in range(32):
+            e.run(8)
+            tune.append(e.tia[0x18] if e.tia[0x1A] else None)
+        tunes.add(tuple(tune))
+    check("every stage has its own tune", len(tunes) == 13, len(tunes))
     e.tap("reset")
     e.run(2)
     check("back on the title, its own music", e["state"] == 0, e["state"])

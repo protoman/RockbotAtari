@@ -59,17 +59,33 @@ Sound subroutine
     rts
 
 ; The bass has channel 1 to itself and keeps no state: the step comes from the
-; frame counter, so a frame without a call is not heard.
+; frame counter and the tune from the stage, so a frame without a call is not heard.
 GameMusic subroutine
     lda frame
     lsr
     lsr
     lsr                     ; 32 steps of 8 frames
+    sta tmp
+    lda level
+    asl
+    asl
+    asl
+    asl
+    asl                     ; (level & 7) * 32
+    ora tmp
     tax
+    ldy level
+    cpy #8
+    bcs .castle
     lda GameBass,x
+    bpl .note
     bmi .rest
+.castle
+    lda CastleBass,x
+    bmi .rest
+.note
     sta AUDF1
-    lda #BASS_AUDC
+    lda BassWave,y
     sta AUDC1
     lda frame               ; a little softer in the second half of a step
     and #4
