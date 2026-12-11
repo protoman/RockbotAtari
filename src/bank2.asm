@@ -56,7 +56,7 @@ tPtr    = p0g           ; six pointers, p0g..m1m
     ENDM
 
 ScreenKernel subroutine
-    lda #228
+    lda #227                ; expires mid-line, never on a line boundary
     sta TIM64T
     lda #0
     sta COLUBK
@@ -87,6 +87,7 @@ ScreenDone subroutine
 .wait
     lda INTIM
     bne .wait
+    sta WSYNC
     sta WSYNC
     rts
 

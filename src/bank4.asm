@@ -1,12 +1,12 @@
 ; ==============================================================================
-; Bank 4 - title screen music, one call per frame
+; Bank 4 - music (title theme and weapon fanfare), one call per frame
 ; Sections of 64 steps (sixteenth notes), 6 frames each = 150 BPM. A step byte
 ; is 0 = hold, 1 = silence, n = sound n-2 of the note tables. The tune is in
 ; tools/music.py.
 ; ==============================================================================
     BANK 4
 
-; the room image is unused on the title screen
+; the room image is unused on the screens that play music
 musTick     = RowIds        ; frames left in this row
 musRow      = RowIds+1
 musSec      = RowIds+2
@@ -18,6 +18,8 @@ MusicTick subroutine
     bne .envelope
     lda #6
     sta musTick
+    lda musSec
+    bmi .envelope           ; the fanfare is over
     ldx #1
 .voice
     ldy musSec
@@ -67,9 +69,15 @@ MusicTick subroutine
     sta musRow
     inc musSec
     lda musSec
-    cmp #MUS_SECTIONS
-    bcc .envelope
+    cmp #MUS_FANFARE        ; end of the title theme: loop
+    bne .played
     lda #0
+    sta musSec
+    beq .envelope
+.played
+    cmp #MUS_SECTIONS       ; end of the fanfare: stop
+    bcc .envelope
+    lda #$FF
     sta musSec
 
 .envelope

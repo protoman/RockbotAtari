@@ -170,6 +170,34 @@ def music():
           (e.tia[0x19], e.tia[0x1A]))
 
 
+def fanfare():
+    e = start()
+    goto(e, 0, 2)
+    e["enHP"] = 0
+    for _ in range(200):
+        e.frame()
+        if e["state"] == 2:
+            break
+    heard, lengths = set(), set()
+    for _ in range(500):
+        lines, _ = e.frame()
+        lengths.add(lines)
+        if e.tia[0x1A]:
+            heard.add(e.tia[0x18])
+    check("weapon screen plays a fanfare", len(heard) > 4, len(heard))
+    check("the fanfare plays once", e.tia[0x19] == 0 and e.tia[0x1A] == 0,
+          (e.tia[0x19], e.tia[0x1A]))
+    check("weapon screen keeps 262 lines", lengths == {262}, lengths)
+    e = start()
+    goto(e, 7, 5)                               # the last boss
+    e["enHP"] = 0
+    e.run(250)
+    e.tap("fire")
+    lengths = {e.frame()[0] for _ in range(20)}
+    check("ending screen keeps 262 lines", e["state"] == 3 and lengths == {262},
+          (e["state"], lengths))
+
+
 def kernel_timing():
     """The playfield writes must land outside the half being drawn."""
     e = start()
@@ -227,6 +255,7 @@ if __name__ == "__main__":
     armored()
     stage_select()
     music()
+    fanfare()
     kernel_timing()
     fuzz(600 if "all" in sys.argv else 60)
     print(f"{len(failed)} failed" if failed else "all passed")

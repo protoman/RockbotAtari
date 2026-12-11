@@ -68,8 +68,8 @@ Needs [DASM](https://dasm-assembler.github.io/), Python 3 and `make`.
 | `src/bank1.asm`    | gameplay kernel                                       |
 | `src/bank2.asm`    | title, weapon and ending screens                      |
 | `src/bank3.asm`    | SaveKey                                               |
-| `src/bank4.asm`    | title music player                                    |
-| `tools/music.py`   | the title theme, written out as notes                 |
+| `src/bank4.asm`    | music player                                          |
+| `tools/music.py`   | title theme and weapon fanfare, written out as notes  |
 | `src/main.asm`     | bank layout; room data lives in banks 6 and 7         |
 
 Bank 5 is free.

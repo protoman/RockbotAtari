@@ -37,8 +37,11 @@ MainLoop subroutine
     jsr EnterTitle
 .noReset
     lda state
+    beq .music
+    cmp #ST_GET
     bne .sfx
-    FAR 4, MusicTick        ; the title screen plays the theme
+.music
+    FAR 4, MusicTick        ; title theme or weapon fanfare
     jmp .sounded
 .sfx
     jsr Sound
@@ -73,6 +76,9 @@ MainLoop subroutine
 .waitS
     lda INTIM
     bne .waitS
+    sta WSYNC
+    sta WSYNC
+    sta WSYNC
     sta WSYNC
 
 .overscan
@@ -206,18 +212,26 @@ EnterTitle subroutine
     sta sfxT
     sta genpad              ; detect the pad again
     sta AUDV1
-    ldx #6
-.music
-    sta RowIds,x            ; restart the theme (see bank4.asm)
-    dex
-    bpl .music
-    inc RowIds              ; first row on the next frame
+    jsr StartMusic          ; A = 0: the title theme
     lda cleared             ; preselect the first stage not beaten yet
     cmp #8
     bcc .ok
     lda #0
 .ok
     sta level
+    rts
+
+; A = first section. The player's state lives in RowIds (see bank4.asm).
+StartMusic subroutine
+    sta RowIds+2            ; section
+    lda #0
+    sta RowIds+1            ; row
+    sta RowIds+3            ; volumes
+    sta RowIds+4
+    sta RowIds+5
+    sta RowIds+6
+    lda #1
+    sta RowIds              ; first row on the next frame
     rts
 
 WeaponGet subroutine
@@ -232,6 +246,8 @@ WeaponGet subroutine
     lda level
     cmp #LEVEL_COUNT-1
     bcc .next
+    lda #0
+    sta AUDV1               ; the fanfare may still be playing
     lda #ST_END
     sta state
     lda #90
@@ -891,8 +907,10 @@ RoomExit subroutine
     sta state
     lda #60
     sta timer
-    lda #SFX_DOOR
-    jmp PlaySfx
+    lda #0
+    sta sfxT
+    lda #MUS_FANFARE
+    jmp StartMusic
 .door
     lda px
     cmp #147
