@@ -378,19 +378,18 @@ def build():
         rows.append([P(f"{i + 1}. {area}", CELL), Swatch(WEAPONS[i][1]), P(WEAPONS[i][0], CELLB)])
     s += [table(rows, [120, 80, 140])]
     s += [P("The eight kinds of enemy", H2)]
-    rows = [[P("ENEMY", HEAD), P("BEHAVIOR", HEAD)],
-            [P("Helmet", CELLB), P("Only vulnerable while its shell is lifted. Shoot it twice.", CELL)],
-            [P("Walker", CELLB), P("Patrols its ledge, back and forth.", CELL)],
-            [P("Bee", CELLB), P("Drifts toward you. Keep moving.", CELL)],
-            [P("Jumper", CELLB), P("Hops toward you. Shoot it in mid-air.", CELL)],
-            [P("Turret", CELLB), P("Stays put and fires at regular intervals.", CELL)],
-            [P("Blade", CELLB), P("Rolls along floors and ledges, twice as fast as a walker.", CELL)],
-            [P("Bat", CELLB), P("Hangs still until you pass below, then swoops down and climbs back.", CELL)],
-            [P("Charger", CELLB), P("Waits until you are level with it, then rushes along the floor.", CELL)]]
-    s += [table(rows, [64, 276])]
-    s += [Spacer(1, 4), strip(["metools_v2.png", "dog.png", "wasp.png", "rabbit4.jpg", "scorpion_tank.png",
-                               "spinning_blade.png", "bat.png", "rhino.png"], "minions", 38, 42,
-                              ["Helmet", "Walker", "Bee", "Jumper", "Turret", "Blade", "Bat", "Charger"])]
+    kinds = [("helmet", "Helmet", "Only vulnerable while its shell is lifted. Shoot it twice."),
+             ("walker", "Walker", "Patrols its ledge, back and forth."),
+             ("bee", "Bee", "Drifts toward you. Keep moving."),
+             ("jumper", "Jumper", "Hops toward you. Shoot it in mid-air."),
+             ("turret", "Turret", "Stays put and fires at regular intervals."),
+             ("blade", "Blade", "Rolls along floors and ledges, twice as fast as a walker."),
+             ("bat", "Bat", "Hangs still until you pass below, then swoops down and climbs back."),
+             ("charger", "Charger", "Waits until you are level with it, then rushes along the floor.")]
+    rows = [[P("IN GAME", HEAD), P("ENEMY", HEAD), P("BEHAVIOR", HEAD)]]
+    for key, name, text in kinds:
+        rows.append([Pic(ART / f"screens/enemy_{key}.png", 40, 22, 0), P(name, CELLB), P(text, CELL)])
+    s += [table(rows, [54, 56, 230])]
     s += [PageBreak()]
 
     # --- page 7: stages and masters
