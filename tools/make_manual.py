@@ -289,14 +289,15 @@ def build():
     s += [Banner("Getting started"), Spacer(1, 4)]
     s += bullets([
         "Turn the console <b>off</b>, insert the Rockbot cartridge, and turn it on. Use the "
-        "left joystick port. The game does not need the difficulty switches.",
+        "left joystick port. The left difficulty switch picks the difficulty (see below).",
         "Plug a <b>SaveKey</b> or <b>AtariVox</b> in the right port if you want to keep your progress.",
         "A Genesis / Mega Drive pad works in the left port. The game finds it on the title screen.",
-        "The title screen plays the Rockbot theme. A small mark above the logo shows each "
-        "stage you have beaten.",
+        "A small mark above the logo on the title screen shows each stage you have beaten.",
         "Press <b>LEFT / RIGHT</b> to pick a stage, then the <b>fire button</b> to start. "
         "Choosing a later stage gives you the weapons of every stage before it.",
-        "<b>RESET</b> brings you back to the title screen at any time."])
+        "<b>RESET</b> brings you back to the title screen at any time.",
+        "Leave the title screen alone for 8 seconds and a <b>demo</b> plays the first stage. "
+        "Press any button to stop it."])
     s += [P("Controls", H2)]
     rows = [[P("ACTION", HEAD), P("JOYSTICK", HEAD), P("GENESIS PAD", HEAD)],
             [P("Walk", CELLB), P("Left / Right", CELL), P("D-pad", CELL)],
@@ -308,11 +309,13 @@ def build():
             [P("Choose stage", CELLB), P("Left / Right, then fire", CELL), P("Same", CELL)],
             [P("Back to title", CELLB), P("RESET", CELL), P("RESET", CELL)]]
     s += [table(rows, [86, 160, 94])]
-    s += [Spacer(1, 6), P("<b>Changing weapons.</b> Each press moves to the next weapon you own. "
+    s += [P("Difficulty", H2),
+          P("Set the <b>left difficulty switch</b> to <b>A</b> for <b>hard mode</b>: every hit costs "
+            "<b>2</b> bars of energy instead of 1, and a capsule gives 1 bar instead of 2. The marks "
+            "on the title screen turn red. Switch back to B for the normal game, even in mid-stage.")]
+    s += [Spacer(1, 4), P("<b>Changing weapons.</b> Each press moves to the next weapon you own. "
                           "The color of your robot tells you which one is ready: purple is the plain "
-                          "Rock Buster, and every other weapon has its own color (see the Weapons page). "
-                          "The second joystick button of a Master System pad cannot be read by an "
-                          "unmodified 2600.")]
+                          "Rock Buster (see the Weapons page for the others).")]
     s += [PageBreak()]
 
     # --- page 4: how to play
@@ -374,16 +377,20 @@ def build():
     for i, (area, boss, _) in enumerate(STAGES[1:], 1):
         rows.append([P(f"{i + 1}. {area}", CELL), Swatch(WEAPONS[i][1]), P(WEAPONS[i][0], CELLB)])
     s += [table(rows, [120, 80, 140])]
-    s += [P("The five kinds of enemy", H2)]
+    s += [P("The eight kinds of enemy", H2)]
     rows = [[P("ENEMY", HEAD), P("BEHAVIOR", HEAD)],
             [P("Helmet", CELLB), P("Only vulnerable while its shell is lifted. Shoot it twice.", CELL)],
             [P("Walker", CELLB), P("Patrols its ledge, back and forth.", CELL)],
             [P("Bee", CELLB), P("Drifts toward you. Keep moving.", CELL)],
             [P("Jumper", CELLB), P("Hops toward you. Shoot it in mid-air.", CELL)],
-            [P("Turret", CELLB), P("Stays put and fires at regular intervals.", CELL)]]
+            [P("Turret", CELLB), P("Stays put and fires at regular intervals.", CELL)],
+            [P("Blade", CELLB), P("Rolls along floors and ledges, twice as fast as a walker.", CELL)],
+            [P("Bat", CELLB), P("Hangs still until you pass below, then swoops down and climbs back.", CELL)],
+            [P("Charger", CELLB), P("Waits until you are level with it, then rushes along the floor.", CELL)]]
     s += [table(rows, [64, 276])]
-    s += [Spacer(1, 6), strip(["metools_v2.png", "dog.png", "wasp.png", "rabbit4.jpg", "scorpion_tank.png"],
-                              "minions", 60, 60, ["Helmet", "Walker", "Bee", "Jumper", "Turret"])]
+    s += [Spacer(1, 4), strip(["metools_v2.png", "dog.png", "wasp.png", "rabbit4.jpg", "scorpion_tank.png",
+                               "spinning_blade.png", "bat.png", "rhino.png"], "minions", 38, 42,
+                              ["Helmet", "Walker", "Bee", "Jumper", "Turret", "Blade", "Bat", "Charger"])]
     s += [PageBreak()]
 
     # --- page 7: stages and masters

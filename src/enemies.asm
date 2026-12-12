@@ -56,6 +56,21 @@ UpdateEnemies subroutine
     jsr Turret
     jmp .next
 .n5
+    cmp #EN_BLADE
+    bne .n6
+    jsr Walk
+    jmp .next
+.n6
+    cmp #EN_BAT
+    bne .n7
+    jsr Bat
+    jmp .next
+.n7
+    cmp #EN_CHARGER
+    bne .n8
+    jsr Charger
+    jmp .next
+.n8
     jsr Boss
 .next
     ldx idx
@@ -246,6 +261,91 @@ Bee subroutine
     sbc #1
     sta enY,y
 .done
+    rts
+
+; hangs still, then swoops down 24 pixels toward the player and back up.
+; enT: 0 = look, 1..127 = rest, $80.. = swooping
+Bat subroutine
+    lda enT,x
+    bmi .swoop
+    beq .look
+    dec enT,x
+    rts
+.look
+    lda enX,y
+    sec
+    sbc px
+    clc
+    adc #24
+    cmp #49
+    bcs .done
+    lda #$80
+    sta enT,x
+.done
+    rts
+.swoop
+    inc enT,x
+    lda enT,x
+    cmp #$80+24
+    bcs .up
+    lda enY,y
+    clc
+    adc #1
+    sta enY,y
+    lda frame
+    and #1
+    bne .done
+    jsr Face
+    lda enX,y
+    clc
+    adc enDir,x
+    sta enX,y
+    rts
+.up
+    cmp #$80+47
+    bcs .rest
+    lda enY,y
+    sec
+    sbc #1
+    sta enY,y
+    rts
+.rest
+    lda #70
+    sta enT,x
+    rts
+
+; stands facing the player; charges along the floor, two pixels a frame for
+; 30 frames, when level with him. enDir is doubled during the rush (Walk adds it).
+; The stack is nearly full: Walk is entered by a jump, like a walker's.
+Charger subroutine
+    lda enT,x
+    bmi .charge
+    beq .look
+    dec enT,x
+    jmp Face
+.look
+    jsr Face
+    lda enY,y
+    sec
+    sbc py
+    clc
+    adc #10
+    cmp #21
+    bcs .done
+    asl enDir,x
+    lda #$80+30
+    sta enT,x
+.done
+    rts
+.charge
+    dec enT,x
+    lda enT,x
+    cmp #$80
+    beq .rest
+    jmp Walk
+.rest
+    lda #50
+    sta enT,x
     rts
 
 ; waits, then hops toward the player (floor row only)
@@ -592,6 +692,11 @@ Collisions subroutine
     lda php
     clc
     adc #HEAL
+    bit SWCHB               ; difficulty A: capsules give 1
+    bvc .full
+    sec
+    sbc #1
+.full
     cmp #MAX_HP
     bcc .heal
     lda #MAX_HP
@@ -733,12 +838,20 @@ Collisions subroutine
     rts
 
 HurtPlayer subroutine
+    bit savePend            ; the demo never loses
+    bmi .done
     lda php
     beq .done
     lda #60
     sta pinv
+    bit SWCHB               ; left difficulty A: hits cost 2
+    bvc .one
+    dec php
+    beq .dead
+.one
     dec php
     bne .sfx
+.dead
     jmp AKillPlayer
 .sfx
     lda #SFX_HIT

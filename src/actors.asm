@@ -37,7 +37,7 @@ LevelBossRoom3:
     BOSSROOMS
 
 TypeHP:
-    .byte 0, 2, 2, 1, 2, 3, BOSS_HP
+    .byte 0, 2, 2, 1, 2, 3, BOSS_HP, 0, 0, 0, 0, 2, 1, 3
 
 ; once a frame, at the start of overscan
 ActorsOver subroutine

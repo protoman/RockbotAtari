@@ -382,8 +382,8 @@ RecordAt:       .byte 0, 3, 6
 PlayerFrameLo:  .byte <SprPlStand, <SprPlRun, <SprPlRun2, <SprPlJump, <SprPlClimb, <SprBoom, <SprBoom2
 PlayerFrameHi:  .byte >SprPlStand, >SprPlRun, >SprPlRun2, >SprPlJump, >SprPlClimb, >SprBoom, >SprBoom2
 ; index = type - 1 (9 = open helmet, 10 = late explosion)
-EnemyGfxLo:     .byte <SprEnHelm, <SprEnWalk, <SprEnBee, <SprEnJump, <SprEnTur, 0, <SprPickup, <SprBoom, <SprEnHelmO, <SprBoom2
-EnemyGfxHi:     .byte >SprEnHelm, >SprEnWalk, >SprEnBee, >SprEnJump, >SprEnTur, 0, >SprPickup, >SprBoom, >SprEnHelmO, >SprBoom2
+EnemyGfxLo:     .byte <SprEnHelm, <SprEnWalk, <SprEnBee, <SprEnJump, <SprEnTur, 0, <SprPickup, <SprBoom, <SprEnHelmO, <SprBoom2, <SprEnBlade, <SprEnBat, <SprEnCharge
+EnemyGfxHi:     .byte >SprEnHelm, >SprEnWalk, >SprEnBee, >SprEnJump, >SprEnTur, 0, >SprPickup, >SprBoom, >SprEnHelmO, >SprBoom2, >SprEnBlade, >SprEnBat, >SprEnCharge
 ThemeLo:        .byte <Theme0, <Theme1, <Theme2, <Theme3, <Theme4
 ThemeHi:        .byte >Theme0, >Theme1, >Theme2, >Theme3, >Theme4
 BarPF2:         .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF

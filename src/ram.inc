@@ -76,8 +76,9 @@ tmp         ds 1
 tmp2        ds 1
 tx          ds 1        ; collision probe x
 ty          ds 1
-spSave      ds 1
 idx         ds 1
+spSave      ds 1        ; last: the stack grows down into the top of RAM, and nothing
+                        ; calls while the kernel runs
 
     echo "RAM used:", (. - $80)d, "bytes, stack room:", ($100 - .)d
 

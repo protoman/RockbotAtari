@@ -110,7 +110,7 @@ def boot_any_bank():
 
 def boss_and_save():
     e = start()
-    goto(e, 0, 2)
+    goto(e, 0, 3)
     check("boss has 16 HP", e["enHP"] == 16, e["enHP"])
     e["enHP"] = 0
     e.run(150)
@@ -210,7 +210,7 @@ def music():
 
 def fanfare():
     e = start()
-    goto(e, 0, 2)
+    goto(e, 0, 3)
     e["enHP"] = 0
     for _ in range(200):
         e.frame()
@@ -278,6 +278,7 @@ def hit_points():
     e = start()
     e["php"] = 3
     check("HP carries into the next room", walk_out(e) and e["php"] == 3, e["php"])
+    walk_out(e)                                 # stage 1 has three rooms before the boss
     check("entering the boss room refills HP", walk_out(e) and e["php"] == 8, e["php"])
     e = start()
     goto(e, 0, 1)
@@ -285,7 +286,7 @@ def hit_points():
     e.run(100)
     check("dying refills HP", e["php"] == 8 and e["room"] == 1, (e["php"], e["room"]))
     e = start()
-    goto(e, 0, 2)
+    goto(e, 0, 3)
     e["php"], e["enHP"] = 2, 0
     e.run(230)
     e.tap("fire")
@@ -351,6 +352,141 @@ def drops_and_hits():
     e.run(30, "right")
     check("a hit knocks the player back first", e["px"] == 60 - 10 + 20 and e["pdir"] == 0,
           (e["px"], e["pdir"]))
+
+
+def hard_mode():
+    def touch(hard, hp):
+        e = start()
+        e.hard = hard
+        goto(e, 0, 1)
+        base = e.sym["enRec"] - 0x80
+        i = next(i for i in range(3) if e.ram[base + 3 * i] & 15 == 2)
+        e["php"], e["pinv"] = hp, 0
+        e.ram[base + 3 * i + 1], e.ram[base + 3 * i + 2] = e["px"], e["py"]
+        e.run(4)
+        return e
+
+    check("difficulty B: a hit costs 1", touch(False, 6)["php"] == 5)
+    check("difficulty A: a hit costs 2", touch(True, 6)["php"] == 4)
+    e = touch(True, 1)
+    check("difficulty A: the last HP is lost with one hit", e["php"] == 0, e["php"])
+    def colors(hard):
+        e = Emu()
+        e.hard = hard
+        e.run(5)
+        e["beaten"] = 1
+        e.run(60)
+        return {c for row in e.frames[-1][1] for c in row}
+
+    check("the title marks turn red on difficulty A", 0x46 in colors(True) and 0x46 not in colors(False) and 0xC8 in colors(False))
+
+    def capsule(hard):
+        e = start()
+        e.hard = hard
+        goto(e, 0, 0)
+        base = e.sym["enRec"] - 0x80
+        e.ram[base], e.ram[base + 1], e.ram[base + 2] = 7, e["px"], e["py"]
+        e["php"], e["enHP"] = 3, 0
+        e.run(3)
+        return e["php"]
+
+    check("capsules heal 2, or 1 on difficulty A", (capsule(False), capsule(True)) == (5, 4),
+          (capsule(False), capsule(True)))
+
+
+def new_enemies():
+    def rec(e, i):
+        b = e.sym["enRec"] - 0x80 + 3 * i
+        return tuple(e.ram[b:b + 3])
+
+    e = start()
+    goto(e, 0, 2)                               # stage 1, third room: the blade
+    e["pinv"] = 250
+    kind, x0, _ = rec(e, 0)
+    run = 0
+    for _ in range(20):
+        before = rec(e, 0)[1]
+        e["pinv"] = 250
+        e.frame()
+        run += abs(rec(e, 0)[1] - before)
+    check("the blade rolls a pixel a frame", kind == 11 and run >= 19, (kind, run))
+
+    e = start()
+    goto(e, 1, 2)                               # stage 2, third room: the bat
+    e["pinv"], e["px"] = 250, 70
+    kind, bx, by = rec(e, 0)
+    ys = []
+    for _ in range(90):
+        e["pinv"] = 250
+        e.frame()
+        ys.append(rec(e, 0)[2])
+    check("the bat swoops down and climbs back", kind == 12 and max(ys) >= by + 20 and
+          min(ys[ys.index(max(ys)):]) <= by + 1, (kind, by, max(ys), ys[-1]))
+
+    e = start()
+    goto(e, 1, 2)
+    e["pinv"], e["px"] = 250, 140
+    e.run(120)
+    check("the bat hangs while you are far away", rec(e, 0)[2] == by, rec(e, 0))
+
+    e = start()
+    goto(e, 2, 3)                               # stage 3, fourth room: the charger
+    e["pinv"] = 250
+    i = next(i for i in range(3) if rec(e, i)[0] == 13)
+    x0 = rec(e, i)[1]
+    e["py"], e["pstate"] = 20, 0                # up in the air, out of its way
+    e.run(10)
+    still = rec(e, i)[1] == x0
+    e["py"], e["pstate"] = 72, 1
+    e.run(40)
+    check("the charger waits, then rushes at you on the floor", still and rec(e, i)[1] <= x0 - 30,
+          (still, x0, rec(e, i)[1]))
+    e.run(400)
+    check("it stops at the wall and rests", 0 < e.ram[e.sym["enT"] - 0x80 + i] < 128 or
+          e.ram[e.sym["enT"] - 0x80 + i] >= 128, e.ram[e.sym["enT"] - 0x80 + i])
+
+
+def attract():
+    def savepend(e):
+        return e.ram[e.sym["savePend"] - 0x80]
+
+    e = Emu()
+    e.run(440)
+    check("the title waits for 8 seconds first", e["state"] == 0 and savepend(e) & 0x80 == 0)
+    e.run(60)
+    check("after 8 idle seconds the demo starts", e["state"] == 1 and savepend(e) & 0x80 and
+          e["level"] == 0, (e["state"], e["level"]))
+    rooms, lines = set(), set()
+    for f in range(2500):
+        lines.add(e.frame()[0])
+        rooms.add(e["room"])
+        if e["state"] == 0:
+            break
+        assert e["php"] == 8 and not e["pdead"], (f, e["php"], e["pdead"])
+    check("the demo plays three rooms and returns to the title",
+          rooms == {0, 1, 2, 3} and e["state"] == 0 and not savepend(e) & 0x80, (rooms, e["state"]))
+    check("the demo keeps 262 lines", lines == {262}, lines)
+    e.run(100)
+    check("the title is waiting again", e["state"] == 0)
+
+    e = Emu()
+    e.run(460)
+    e.tap("right")                          # an input restarts the 8 seconds
+    e.run(300)
+    check("an input restarts the wait", e["state"] == 0)
+    e.run(200)
+    check("and the demo follows", e["state"] == 1 and savepend(e) & 0x80, e["state"])
+    e.run(100)
+    e.frame("fire")                         # a press ends the demo, and starts nothing
+    e.run(3, "fire")
+    check("a press ends the demo", e["state"] == 0 and not savepend(e) & 0x80, e["state"])
+    e.run(60)
+    check("without starting a stage", e["state"] == 0, e["state"])
+
+    e = Emu()
+    e.run(500)
+    e["php"] = 8
+    check("demo hits do not hurt", all((e.frame(), e["php"])[1] == 8 for _ in range(300)))
 
 
 def weapons():
@@ -454,7 +590,7 @@ def pal_versions():
         seen |= {e.frame()[0] for _ in range(200)}
         check(f"{name}: {lines} lines on the title and in game", seen == {lines} and e["state"] == 1,
               (seen, e["state"]))
-        goto(e, 0, 2)
+        goto(e, 0, 3)
         e["enHP"] = 0
         seen = {e.frame()[0] for _ in range(300)}
         check(f"{name}: {lines} lines through a boss win", seen == {lines} and e["state"] == 2,
@@ -484,7 +620,7 @@ def castle():
           e["state"] == 1 and e["owned"] == 255, (e["state"], e["owned"]))
 
     e = start()
-    goto(e, 7, 5)                               # eighth bot: the castle follows
+    goto(e, 7, 6)                               # eighth bot: the castle follows
     e["enHP"] = 0
     e.run(250)
     e.tap("fire")
@@ -639,6 +775,9 @@ if __name__ == "__main__":
     hit_points()
     landing()
     drops_and_hits()
+    hard_mode()
+    new_enemies()
+    attract()
     weapons()
     blocks()
     title_marks()

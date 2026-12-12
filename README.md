@@ -16,7 +16,7 @@ their authors.
 Clear a room of enemies to open the door on its right. The last room of each
 stage is a one on one boss fight; beating the boss gives you its weapon.
 
-- 8 stages, from 2 to 5 rooms plus the boss.
+- 8 stages, from 3 to 6 rooms plus the boss.
 - Then 5 castle stages (Lava Pit, Space Base, Power Grid, Factory, Frozen
   Lair). Their bosses are big: the body is part of the room and only a weak
   point high on it can be hurt, so you have to jump or climb to reach it. They
@@ -35,6 +35,8 @@ stage is a one on one boss fight; beating the boss gives you its weapon.
 - Dashed blocks come and go every two seconds.
 - The marks above the title logo show which stages you have beaten.
 - Enemies drawn in a weapon's colour can only be hurt by that weapon.
+- Hard mode: set the left difficulty switch to A. Hits cost 2 HP and capsules give 1; the title marks turn red.
+- Leave the title screen alone for 8 seconds and a demo plays the first rooms of stage 1 (any button stops it).
 - Each of the 8 stage bosses takes triple damage from the previous stage's weapon.
 - Picking a stage on the title screen gives you the weapons of all earlier ones.
 - With a SaveKey (or AtariVox) in the right port, progress is saved after each boss.
@@ -62,6 +64,9 @@ System pad cannot be read by an unmodified 2600.
 - **Bee**: drifts toward you.
 - **Jumper**: hops toward you.
 - **Turret**: fires at regular intervals.
+- **Blade**: rolls along floors and ledges, twice as fast as a walker.
+- **Bat**: hangs still until you pass below, then swoops down and back up.
+- **Charger**: rushes along the floor when you are level with it.
 
 ## Building
 
@@ -89,6 +94,7 @@ in its game properties.
 | `levels/levels.txt`| every room as a 20 x 11 text map (legend at the top)  |
 | `art/hero.txt`     | the 16 x 16 robot of the title screens                |
 | `tools/gen.py`     | builds playfield tables, rooms, sprites and font      |
+| `tools/demo.py`    | records the title screen demo into `src/demo.inc`     |
 | `tools/crossbank.py` | checks that no bank reads another one               |
 | `tools/reach.py`   | checks that every room can be finished                |
 | `tools/emu.py`     | small headless 2600 used by the tests                 |
@@ -97,13 +103,13 @@ in its game properties.
 | `src/kernel.asm`   | bank 1: gameplay kernel (+ display setup)             |
 | `src/screens.asm`  | bank 2: title, weapon and ending screens              |
 | `src/music.asm`    | bank 2: music player                                  |
-| `src/savekey.asm`  | bank 3: SaveKey                                       |
-| `src/walk.asm`     | bank 3: the ending walk                               |
+| `src/savekey.asm`  | bank 4: SaveKey                                       |
+| `src/walk.asm`     | bank 4: the ending walk                               |
 | `tools/music.py`   | title theme and weapon fanfare, written out as notes  |
 | `src/colors.inc`   | every colour, for NTSC and PAL                        |
-| `src/main.asm`     | bank layout; room data lives in banks 6 and 7         |
+| `src/main.asm`     | bank layout; every room lives in bank 7         |
 
-Bank 3 holds everything that moves besides the player; bank 5 is free. The
+Bank 3 holds everything that moves besides the player, bank 4 the SaveKey and the ending walk; banks 5 and 6 are free for code, bank 7 holds every room. The
 console may power up in any bank, so all eight
 carry the reset vectors and a stub that switches to bank 0.
 

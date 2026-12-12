@@ -13,7 +13,7 @@ ColdStart subroutine
     txs
     pha
     bne .clear              ; clears TIA and RAM, leaves SP = $FF
-    FAR 3, SaveLoad         ; beaten = the saved stages (none without a SaveKey)
+    FAR 4, SaveLoad         ; beaten = the saved stages (none without a SaveKey)
     jsr EnterTitle
 
 ; ------------------------------------------------------------------ frame loop
@@ -63,7 +63,8 @@ MainLoop subroutine
     lda INTIM
     bne .waitV
     sta WSYNC
-    lda savePend
+    lda savePend            ; bit 0: a save is waiting, bit 7: the demo is running
+    and #1
     bne .saveFrame
     lda state               ; the kernels turn the picture on themselves
     cmp #ST_PLAY
@@ -74,7 +75,7 @@ MainLoop subroutine
     lda state
     cmp #ST_WALK
     bne .text
-    FAR 3, WalkKernel
+    FAR 4, WalkKernel
     jmp .overscan
 .text
     FAR 2, ScreenKernel
@@ -84,9 +85,8 @@ MainLoop subroutine
 .saveFrame
     lda #227
     sta TIM64T
-    lda #0
-    sta savePend
-    FAR 3, SaveStore
+    dec savePend
+    FAR 4, SaveStore
 .waitS
     lda INTIM
     bne .waitS
@@ -170,6 +170,34 @@ ReadInput subroutine
     ora #BTN_RESET
     sta tmp
 .noRst
+    bit savePend            ; the demo plays its own input; any real one ends it
+    bpl .real
+    lda tmp
+    beq .demo
+    pha
+    jsr EnterTitle          ; (it uses tmp)
+    pla
+    sta buttons             ; held, so it does not count as a press on the title
+    lda #0
+    sta pressed
+    rts
+.demo
+    lda frame               ; one input byte per 8 frames, per room
+    lsr
+    lsr
+    lsr
+    sta tmp2
+    lda room
+    asl
+    asl
+    asl
+    asl
+    asl
+    ora tmp2
+    tax
+    lda DemoScript,x
+    sta tmp
+.real
     lda buttons
     eor #$FF
     and tmp
@@ -194,7 +222,7 @@ Overscan subroutine
 .walk
     cmp #ST_WALK
     bne .ending
-    FAR 3, WalkUpdate
+    FAR 4, WalkUpdate
     lda state
     cmp #ST_END
     bne .keep
@@ -217,6 +245,28 @@ Overscan subroutine
     rts
 
 Title subroutine
+    lda buttons             ; idle for 8 seconds: show the demo
+    beq .idle
+    lda #0
+    sta RowIds+7
+    beq .active
+.idle
+    lda frame
+    and #1
+    bne .active
+    inc RowIds+7
+    lda RowIds+7
+    cmp #240
+    bcc .active
+    lda #0
+    sta level
+    sta owned
+    sta weapon
+    lda savePend
+    ora #$80
+    sta savePend
+    jmp StartLevel
+.active
     lda pressed
     and #BTN_RIGHT|BTN_UP|BTN_SWAP
     beq .noNext
@@ -256,12 +306,17 @@ Title subroutine
 WeaponsBefore:
     .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF
 
+DEMO_ROOMS = 3                  ; the demo plays the first three rooms of stage 1
+    include "demo.inc"
+
 EnterTitle subroutine
     lda #ST_TITLE
     sta state
     sta AUDV0
     sta sfxT
     sta genpad              ; detect the pad again
+    asl savePend            ; the demo is over
+    lsr savePend
     sta AUDV1
     jsr StartMusic          ; A = 0: the title theme
     lda beaten              ; preselect the stage after the furthest one beaten
@@ -294,6 +349,7 @@ StartMusic subroutine
     sta RowIds+4
     sta RowIds+5
     sta RowIds+6
+    sta RowIds+7            ; title: the idle clock
     lda #1
     sta RowIds              ; first row on the next frame
     rts
@@ -314,7 +370,7 @@ WeaponGet subroutine
     sta state
     lda #0
     jsr StartMusic          ; the title theme again, for the walk
-    FAR 3, WalkInit
+    FAR 4, WalkInit
 .done
     rts
 .next
@@ -331,6 +387,11 @@ StartLevel subroutine
     sta state
     ; fall through
 StartRoom subroutine
+    bit savePend            ; demo: every room starts at frame 0 so it replays alike
+    bpl .notDemo
+    lda #0
+    sta frame
+.notDemo
     ldx level
     lda php                 ; empty: a new stage, or the player died
     beq .refill
@@ -364,33 +425,33 @@ StartRoom subroutine
     FAR 3, InitEnemies
     rts
 
-; the room data and its loader live together in banks 4, 6 and 7. X = level,
+; the room data and its loader live together in bank 7. X = level,
 ; tx = what to do (see LOADER in main.asm)
 RoomBank subroutine
     lda LevelFirstRoom,x
     clc
     adc room
-    sta idx                 ; room number inside its bank
+    sta idx                 ; room number inside the bank
     lda frame               ; blocks: one phase per 128 frames
     asl
     lda #0
     rol
     sta ty
-    cpx #FIRST_CASTLE
-    bcs .castle
-    cpx #FIRST_HIGH_LEVEL
-    bcs .high
     FAR 7, LoadRoom7
-    rts
-.high
-    FAR 6, LoadRoom6
-    rts
-.castle
-    FAR 4, LoadRoom4
     rts
 
 ; ------------------------------------------------------------------ play
 Play subroutine
+    bit savePend
+    bpl .noDemo
+    lda pdead               ; the demo ends when he dies or reaches the boss
+    bne .demoEnd
+    lda room
+    cmp #DEMO_ROOMS
+    bcc .noDemo
+.demoEnd
+    jmp EnterTitle
+.noDemo
     lda pdead
     beq .alive
     dec pdead

@@ -258,7 +258,11 @@ Marks subroutine
     inx
     cpx #LEVEL_COUNT*2
     bne .stage
-    lda #C_C8                ; green blocks
+    lda #C_C8                ; green blocks, red on difficulty A
+    bit SWCHB
+    bvc .green
+    lda #C_46
+.green
     sta COLUPF
     ldy #3
     ldx #0

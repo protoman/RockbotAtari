@@ -10,10 +10,9 @@ COLS, ROWS = 20, 11
 HALVES = ROWS * 2
 ROOM_SIZE = 45
 MAX_ROWS = 128
-ENEMY_TYPES = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5}
-ARMORED = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5}
+ENEMY_TYPES = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 11, "7": 12, "8": 13}
+ARMORED = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 11, "g": 12, "h": 13}
 BOSS = 6
-FIRST_HIGH_LEVEL = 4        # levels 5-8 live in bank 6, levels 1-4 in bank 7
 FIRST_CASTLE = 8            # levels 9-13 are the castle, in bank 4
 
 # ---------------------------------------------------------------- level text
@@ -273,6 +272,9 @@ SPRITES = {
     "Boss10":  "..XXXX.. .X....X. X.XXXX.X X.X..X.X X.X..X.X X.XXXX.X .X....X. ..XXXX..",
     "Boss11":  "XXXXXXXX X......X ..XXXX.. XXX..XXX XXX..XXX ..XXXX.. X......X XXXXXXXX",
     "Boss12":  "XX....XX XXXX.XXX ..XXXXX. XXXXXXX. XXXXXXX. ..XXXXX. XXXX.XXX XX....XX",
+    "EnBlade": "...XX... .X.XX.X. ..XXXX.. XXX..XXX XXX..XXX ..XXXX.. .X.XX.X. ...XX...",
+    "EnBat":   "X......X XX.XX.XX XXXXXXXX XXXXXXXX .X.XX.X. ...XX... ........ ........",
+    "EnCharge": ".......X ......XX .XXXXXXX XXXXXXXX XXXXXXXX XXXXXXXX .XX..XX. .XX..XX.",
     "Pickup":  "........ ........ ..XXXX.. .X.XX.X. .XXXXXX. .X.XX.X. ..XXXX.. ........",
     "Boom":    "........ ..X..X.. ...XX... .XXXXXX. .XXXXXX. ...XX... ..X..X.. ........",
     "Boom2":   "X..XX..X .X....X. ........ X..XX..X X..XX..X ........ .X....X. X..XX..X",
@@ -519,26 +521,24 @@ def main():
     copy = txt[txt.index("Wall0:"):txt.index("Spike0:")]
     (out / "rows_actors.inc").write_text(copy.replace("Wall", "AWall").replace("Floor", "AFloor"))
 
-    # room records, three banks
-    for bank, rng in ((7, range(0, FIRST_HIGH_LEVEL)),
-                      (6, range(FIRST_HIGH_LEVEL, FIRST_CASTLE)),
-                      (4, range(FIRST_CASTLE, len(levels)))):
-        txt = ""
-        for i in rng:
-            for j, rec in enumerate(recs[i]):
-                txt += f"Room_{i+1}_{j+1}:\n" + byte_lines(rec)
-        index = [f"Room_{i+1}_{j+1}" for i in rng for j in range(len(recs[i]))]
-        txt += f"RoomLo{bank}:\n    .byte " + ",".join("<" + s for s in index) + "\n"
-        txt += f"RoomHi{bank}:\n    .byte " + ",".join(">" + s for s in index) + "\n"
-        (out / f"rooms{bank}.inc").write_text(txt)
+    # room records: all of them in bank 7
+    txt = ""
+    for i in range(len(levels)):
+        for j, rec in enumerate(recs[i]):
+            txt += f"Room_{i+1}_{j+1}:\n" + byte_lines(rec)
+    index = [f"Room_{i+1}_{j+1}" for i in range(len(levels)) for j in range(len(recs[i]))]
+    assert len(index) < 256
+    for name, op in (("RoomLo7", "<"), ("RoomHi7", ">")):    # short lines: dasm chokes on long ones
+        txt += f"{name}:\n"
+        for k in range(0, len(index), 8):
+            txt += "    .byte " + ",".join(op + s for s in index[k:k + 8]) + "\n"
+    (out / "rooms7.inc").write_text(txt)
 
     first, total = [], 0
     for i, lv in enumerate(levels):
-        if i in (FIRST_HIGH_LEVEL, FIRST_CASTLE):
-            total = 0
         first.append(total)
         total += len(lv)
-    txt = f"LEVEL_COUNT = {len(levels)}\nFIRST_HIGH_LEVEL = {FIRST_HIGH_LEVEL}\nFIRST_CASTLE = {FIRST_CASTLE}\n"
+    txt = f"LEVEL_COUNT = {len(levels)}\nFIRST_CASTLE = {FIRST_CASTLE}\n"
     txt += f"ROOM_SIZE = {ROOM_SIZE}\n"
     txt += "LevelFirstRoom:\n" + byte_lines(first)
     txt += "LevelBossRoom:\n" + byte_lines([len(lv) - 1 for lv in levels])

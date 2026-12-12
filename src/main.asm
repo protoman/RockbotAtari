@@ -3,11 +3,10 @@
 ;   bank 0  main loop and game logic (the home bank)
 ;   bank 1  gameplay kernel and display setup, row tables, sprites
 ;   bank 2  title / weapon-get / ending screens, music
-;   bank 3  enemies, bosses, shots and collisions, SaveKey
-;   bank 4  rooms, castle stages 9-13, and their loader
-;   bank 5  free
-;   bank 6  rooms, stages 5-8, and their loader
-;   bank 7  rooms, stages 1-4, and their loader
+;   bank 3  enemies, bosses, shots and collisions
+;   bank 4  SaveKey and the ending walk
+;   bank 5, 6  free for code
+;   bank 7  every room and their loader
 ; ==============================================================================
     processor 6502
     include "vcs.inc"
@@ -29,6 +28,9 @@ EN_TURRET   = 5
 EN_BOSS     = 6
 EN_PICKUP   = 7         ; energy capsule left by a dead enemy (HP 0)
 EN_BOOM     = 8         ; the explosion of a dead enemy (HP 0)
+EN_BLADE    = 11        ; rolls along the floor, twice as fast as a walker
+EN_BAT      = 12        ; hangs until you pass under it, then swoops
+EN_CHARGER  = 13        ; charges along the floor when you are level with it
 BOOM_TIME   = 16
 BLAST       = $F0       ; shotT of a detonating dynamite
 BLAST_END   = $F8
@@ -210,21 +212,14 @@ HOMESPOT    = $FFF4+HOME
     STUB 2
     BANK 3
     include "actors.asm"
-    include "savekey.asm"
-    include "walk.asm"
     STUB 3
     BANK 4
-LoadRoom4 subroutine
-    LOADER 4
-    include "../gen/rooms4.inc"
+    include "savekey.asm"
+    include "walk.asm"
     STUB 4
     BANK 5
     STUB 5
-
     BANK 6
-LoadRoom6 subroutine
-    LOADER 6
-    include "../gen/rooms6.inc"
     STUB 6
     BANK 7
 LoadRoom7 subroutine

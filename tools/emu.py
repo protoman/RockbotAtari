@@ -184,7 +184,9 @@ class Emu:
                 v &= ~0x04
             return v
         if r == 2:          # SWCHB
-            v = 0xFF
+            v = 0xFF & ~0x80            # right difficulty B
+            if not getattr(self, "hard", False):
+                v &= ~0x40              # left difficulty B (A reads 1)
             if "reset" in h:
                 v &= ~1
             if "select" in h:
