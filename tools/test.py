@@ -354,6 +354,34 @@ def drops_and_hits():
           (e["px"], e["pdir"]))
 
 
+def castle_aim():
+    """A castle boss shoots along the line to where the player stood when it fired."""
+    e = None
+    for level, room in ((8, 3), (9, 3), (10, 4), (11, 4), (12, 5)):
+        for spot in ((12, 72), (40, 40), (110, 72), (60, 16)):
+            e = start()
+            goto(e, level, room)
+            px, py = spot
+            path = []
+            for f in range(400):
+                e["pinv"], e["px"], e["py"], e["vy"], e["pstate"] = 250, px, py, 0, 1
+                e.frame()
+                if e["ex"]:
+                    path.append((e["ex"], e["ey"]))
+                    if len(path) == 1:
+                        px, py = 150, 10        # he walks away: the shot keeps its course
+                elif path:
+                    break
+            tx, ty = spot[0] + 2, spot[1] + 2
+            (x0, y0), k = path[0], min(len(path) - 1, 14)
+            ux, uy = tx - x0, ty - y0
+            off = abs((path[k][1] - y0) * ux - (path[k][0] - x0) * uy)
+            hit = any(abs(x - tx) <= 4 and abs(y - ty) <= 5 for x, y in path)
+            check(f"castle {level - 7} boss aims at the player at {spot}",
+                  hit or (k >= 2 and off <= 2.5 * max(abs(ux), abs(uy), 1)),
+                  (path[0], path[k], (ux, uy), off))
+
+
 def hard_mode():
     def touch(hard, hp):
         e = start()
@@ -803,6 +831,7 @@ if __name__ == "__main__":
     drops_and_hits()
     hard_mode()
     new_enemies()
+    castle_aim()
     attract()
     weapons()
     blocks()

@@ -160,8 +160,86 @@ EnemyFire subroutine
     clc
     adc #3
     sta ey
-    lda enDir,x
+    lda enDir,x             ; bit 7: it flies left
+    and #$80
     sta edx
+.done
+    rts
+
+; castle bosses: a shot along the straight line to where the player stands now.
+; edx: bit 7 left, bit 6 up, bit 5 steep (it travels faster along y than x),
+; bit 4 aimed. The main axis moves a pixel a frame, the other one by a Bresenham
+; line: enT+2 = steps along the main axis, enDir+2 = along the other, enHurt+2 =
+; the running error. A castle boss room has no third enemy, so these are free.
+AimFire subroutine
+    lda ex
+    bne .done
+    jsr Face
+    lda enX,y
+    clc
+    adc #4
+    sta ex
+    lda enY,y
+    clc
+    adc #3
+    sta ey
+    lda px                  ; aim at the middle of him
+    clc
+    adc #2
+    sta tmp
+    cmp ex
+    bcs .right
+    lda ex
+    sec
+    sbc tmp
+    ldx #$80
+    bne .gotx
+.right
+    sbc ex                  ; carry is set
+    ldx #0
+.gotx
+    sta tmp2                ; |dx|
+    stx edx
+    lda py
+    clc
+    adc #2
+    sta tmp
+    cmp ey
+    bcs .down
+    lda ey
+    sec
+    sbc tmp
+    ldx #$40
+    bne .goty
+.down
+    sbc ey
+    ldx #0
+.goty
+    sta tmp                 ; |dy|
+    txa
+    ora edx
+    sta edx
+    lda tmp
+    cmp tmp2
+    bcc .wide
+    sta enT+2               ; steep: y is the main axis
+    lda tmp2
+    sta enDir+2
+    lda edx
+    ora #$30
+    bne .set
+.wide
+    lda tmp2
+    sta enT+2
+    lda tmp
+    sta enDir+2
+    lda edx
+    ora #$10
+.set
+    sta edx
+    lda #0
+    sta enHurt+2
+    ldx #0
 .done
     rts
 
@@ -591,7 +669,7 @@ CastleBoss subroutine
     lda #0
     sta enT
     ldx #0
-    jsr EnemyFire
+    jsr AimFire
 .shutter
     lda level
     sec

@@ -238,21 +238,75 @@ UpdateShots subroutine
 EnemyShot
     lda ex
     beq .done
-    clc
-    adc edx
-    sta ex
+    lda edx
+    and #$10
+    beq .flat               ; level, like every shot but a castle boss's
+    lda edx
+    and #$20
+    bne .steepStep
+    jsr ShotX               ; the main axis moves every frame
+    jmp .other
+.steepStep
+    jsr ShotY
+.other
+    lda enT+2               ; the other one by a Bresenham line
+    sec
+    sbc enDir+2
+    sta tmp
+    lda enHurt+2
+    cmp tmp
+    bcc .hold
+    sbc tmp
+    sta enHurt+2
+    lda edx
+    and #$20
+    bne .stepX
+    jsr ShotY
+    jmp .moved
+.stepX
+    jsr ShotX
+    jmp .moved
+.hold
+    adc enDir+2             ; carry is clear
+    sta enHurt+2
+    jmp .moved
+.flat
+    jsr ShotX
+.moved
+    lda ex
     cmp #8
     bcc .killE
     cmp #152
     bcs .killE
     sta tx
     lda ey
+    cmp #86
+    bcs .killE
     jsr AIsWall
     beq .done
 .killE
     lda #0
     sta ex
 .done
+    rts
+
+ShotX subroutine
+    lda edx
+    bmi .left
+    inc ex
+    rts
+.left
+    dec ex
+    rts
+
+ShotY subroutine
+    lda edx
+    and #$40
+    bne .up
+    inc ey
+    rts
+.up
+    dec ey
     rts
 
 ; the dynamite goes off where it is
