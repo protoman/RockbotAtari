@@ -111,8 +111,7 @@ def enemies_exposed(e, grid):
 
 def room_blocks(e, level, room):
     """[(half row, (id in phase 0, id in phase 1))] from the room record."""
-    bank = 7 if level < 4 else 6 if level < 8 else 4
-    at = bank * 4096 + (e.sym[f"Room_{level+1}_{room+1}"] & 0xFFF) + 39
+    at = 7 * 4096 + (e.sym[f"Room_{level+1}_{room+1}"] & 0xFFF) + 39
     rec = e.rom[at:at + 6]
     return [(rec[i], (rec[i + 1], rec[i + 2])) for i in (0, 3) if rec[i] < 22]
 

@@ -416,7 +416,7 @@ def new_enemies():
     e["pinv"], e["px"] = 250, 70
     kind, bx, by = rec(e, 0)
     ys = []
-    for _ in range(90):
+    for _ in range(200):                        # a swoop takes about 95 frames
         e["pinv"] = 250
         e.frame()
         ys.append(rec(e, 0)[2])
@@ -424,9 +424,35 @@ def new_enemies():
           min(ys[ys.index(max(ys)):]) <= by + 1, (kind, by, max(ys), ys[-1]))
 
     e = start()
+    goto(e, 1, 2)                               # the bat chases at half the speed of its dive
+    e["pinv"], e["px"] = 250, 70
+    xs = []
+    for _ in range(100):
+        e["pinv"] = 250
+        e.frame()
+        xs.append(rec(e, 0)[1])
+    check("the bat steers slowly", max(abs(a - b) for a, b in zip(xs, xs[1:])) <= 1 and
+          abs(xs[-1] - xs[0]) <= 14, (xs[0], xs[-1]))
+
+    e = start()
+    goto(e, 8, 0)                               # castle 1, first room: the armored helmet
+    e["weapon"] = 8
+    e.run(60, "right")                          # to the edge of the ledge
+    hp = e.sym["enHP"] - 0x80
+    before = e.ram[hp + 1]
+    stood = e["px"]
+    for k in range(70):
+        e["pinv"], e["px"] = 250, stood
+        e.ram[e.sym["enT"] - 0x80 + 1] = 66     # open
+        e.tap("fire") if k == 3 else e.frame()
+    check("the chain reaches the armored helmet from the ledge", e.ram[hp + 1] < before and stood < 72,
+          (before, e.ram[hp + 1], stood))
+
+    e = start()
     goto(e, 1, 2)
-    e["pinv"], e["px"] = 250, 140
-    e.run(120)
+    for _ in range(120):
+        e["pinv"], e["px"] = 250, 140
+        e.frame()
     check("the bat hangs while you are far away", rec(e, 0)[2] == by, rec(e, 0))
 
     e = start()

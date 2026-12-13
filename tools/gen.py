@@ -60,7 +60,12 @@ def half_row(cells, top, ladder_col, opened, phase=0):
                 p, f = (1, 1), 1
         elif ch in "xo":                # disappearing block, drawn dashed
             if top and ch == "xo"[phase]:
-                p, f = (1, 0), 1
+                # dashed, but flush with the surface you can stand on: the run
+                # starts with a dash at its left edge and ends with one at its right
+                left = c > 0 and cells[c - 1] == ch
+                right = c + 1 < len(cells) and cells[c + 1] == ch
+                p = (1, 1) if left == right else ((0, 1) if left else (1, 0))
+                f = 1
         elif ch == "^":
             p = (1, 0) if top else (1, 1)
             s = 1

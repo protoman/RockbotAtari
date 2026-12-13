@@ -81,8 +81,7 @@ WalkUpdate subroutine
     dec wX
     inc wT
 .still
-    lda frame               ; legs: run, stand, run, stand
-    lsr
+    lda frame               ; legs: run, stand, run, stand, every 8 frames
     lsr
     lsr
     lsr

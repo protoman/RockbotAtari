@@ -284,6 +284,9 @@ Bat subroutine
 .done
     rts
 .swoop
+    lda frame               ; half speed: it moves on every other frame
+    and #1
+    bne .done
     inc enT,x
     lda enT,x
     cmp #$80+24
@@ -293,7 +296,7 @@ Bat subroutine
     adc #1
     sta enY,y
     lda frame
-    and #1
+    and #2
     bne .done
     jsr Face
     lda enX,y
