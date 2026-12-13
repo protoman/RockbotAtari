@@ -203,6 +203,17 @@ def build_room(room, rows, level, number):
         sys.exit(f"{where}: only one ladder column per room")
     ladder_col = ladders.pop() if ladders else None
 
+    if ladder_col is not None:                  # nothing that stays put may guard a ladder
+        for r, line in enumerate(grid):
+            for c, ch in enumerate(line):
+                if ch in "1a5e" and abs(c - ladder_col) < 3:
+                    sys.exit(f"{where}: the {ch} in column {c+1} is too close to the ladder "
+                             f"(column {ladder_col+1}): keep static enemies 3 columns away")
+    for line in grid:                           # a charger needs room to be seen coming
+        for c, ch in enumerate(line):
+            if ch in "8h" and c > COLS - 6:
+                sys.exit(f"{where}: the {ch} in column {c+1} is too close to the door: "
+                         f"keep chargers 4 columns away")
     start, enemies = None, []
     for r, line in enumerate(grid):
         for c, ch in enumerate(line):
