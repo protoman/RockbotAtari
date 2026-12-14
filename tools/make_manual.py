@@ -449,7 +449,7 @@ def build():
     s += [P("Saving", H2),
           P("With a SaveKey or AtariVox in the right port, the game saves after every boss and "
             "the stage select marks every beaten stage. Without one, use the <b>password</b>: it is shown after every "
-            ""cleared stage and after a game over, so write it down. To enter one, press the console "
+            "cleared stage and after a game over, so write it down. To enter one, press the console "
             "<b>SELECT</b> switch on the title screen, set the marks in the grid (<b>fire</b> marks "
             "or clears a cell), then go down to <b>OK</b> and press fire.")]
     s += [P("Tips", H2)]
