@@ -292,9 +292,9 @@ def build():
         "left joystick port. The left difficulty switch picks the difficulty (see below).",
         "Plug a <b>SaveKey</b> or <b>AtariVox</b> in the right port if you want to keep your progress.",
         "A Genesis / Mega Drive pad works in the left port. The game finds it on the title screen.",
-        "Press <b>fire</b> on the title screen to open the <b>stage select</b>, a grid with the eight "
-        "masters. Move the cursor with the joystick and press fire to enter a stage. Play them in "
-        "<b>any order</b>: each master you beat gives you its weapon, and its tile goes dark. You have "
+        "<b>Fire</b> on the title screen starts <b>Chaos City</b>; beat it and you get the <b>stage "
+        "select</b>, a grid with the eight masters. Move the cursor and press fire to enter a stage. "
+        "Play them in <b>any order</b>: each master you beat gives you its weapon, and its tile goes dark. You have "
         "<b>3 lives</b> per try; lose them all and you are back at the grid.",
         "The middle tile is <b>Dr. Destrin's castle</b>: locked until all eight masters are beaten, "
         "then its five stages follow one another.",
@@ -447,10 +447,11 @@ def build():
     # --- page 10: save, tips, credits
     s += [Banner("Saving, tips and credits"), Spacer(1, 2)]
     s += [P("Saving", H2),
-          P("With a SaveKey or AtariVox in the right port, the game saves after every boss. "
-            "The title screen then offers the stage after the furthest one you have beaten, and "
-            "marks every beaten stage. Without one, the game still plays; it just forgets when you "
-            "turn the console off.")]
+          P("With a SaveKey or AtariVox in the right port, the game saves after every boss and "
+            "the stage select marks every beaten stage. Without one, use the <b>password</b>: it is shown after every "
+            ""cleared stage and after a game over, so write it down. To enter one, press the console "
+            "<b>SELECT</b> switch on the title screen, set the marks in the grid (<b>fire</b> marks "
+            "or clears a cell), then go down to <b>OK</b> and press fire.")]
     s += [P("Tips", H2)]
     s += bullets([
         "Shoot first, walk later: enemies that come to you can be cleared from a safe ledge.",
