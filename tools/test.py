@@ -121,6 +121,9 @@ def boss_and_save():
     e.run(80)
     e.tap("fire")
     e.run(3)
+    check("a beaten boss shows the password first", e["state"] == 6 and digits(e) == password_of(1),
+          (e["state"], digits(e)))
+    cancel(e)
     check("a beaten boss sends you back to the grid, on the next stage",
           e["state"] == 5 and e["level"] == 1, (e["state"], e["level"]))
     e.tap("fire")
@@ -238,8 +241,11 @@ def lives():
     e.run(30)
     for _ in range(300):
         e.frame()
-        if e["state"] == 5:
+        if e["state"] == 6:
             break
+    check("game over shows the password", e["state"] == 6 and digits(e) == password_of(1),
+          (e["state"], digits(e)))
+    cancel(e)
     check("losing the last life goes back to the stage grid", e["state"] == 5 and e["level"] == 1,
           (e["state"], e["level"], e["lives"]))
     lines = {e.frame()[0] for _ in range(20)}
@@ -505,6 +511,7 @@ def hit_points():
     e.run(230)
     e.tap("fire")
     e.run(3)
+    cancel(e)
     e.tap("fire")
     e.run(3)
     check("a new stage starts with full HP", e["level"] == 1 and e["php"] == 8,
@@ -890,6 +897,7 @@ def castle():
     e.run(250)
     e.tap("fire")
     e.run(3)
+    cancel(e)
     check("the grid opens the castle after the eighth stage", (e["state"], e["level"]) == (5, 4),
           (e["state"], e["level"]))
     e.tap("fire")

@@ -25,7 +25,8 @@ stage when you lack the right weapon).
 
 No SaveKey? Press the console SELECT switch on the title or on the grid for the
 password: six columns of four marks. Move over the grid, fire marks or clears a
-cell, then OK (or CANCEL). The screen opens with the password of your progress.
+cell, then OK (or CANCEL). The screen opens with the password of your progress,
+and it also shows after every cleared stage and after a game over.
 
 - 8 stages, from 3 to 6 rooms plus the boss.
 - Then 5 castle stages (Lava Pit, Space Base, Power Grid, Factory, Frozen

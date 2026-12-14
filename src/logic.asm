@@ -333,6 +333,10 @@ GridUp:     .byte 6, 7, 8, 0, 1, 2, 3, 4, 5
 EnterPass subroutine
     lda state
     sta RowIds+15           ; where to go back to
+    lda #0
+    sta AUDV0               ; (the fanfare is over)
+    sta AUDV1
+    sta sfxT
     lda #ST_PASS
     sta state
     FAR 6, PassInit
@@ -517,13 +521,7 @@ WeaponGet subroutine
 .done
     rts
 .next
-    lda level
-    cmp #FIRST_CASTLE
-    bcc .toSelect
-    inc level               ; the castle goes on stage by stage
-    jmp StartLevel
-.toSelect
-    jmp EnterSelect
+    jmp EnterPass           ; the password of the new progress, then the grid
 
 StartLevel subroutine
     lda #0
@@ -615,7 +613,7 @@ Play subroutine
 .over
     lda #120                ; out of lives: back to the grid
     sta timer
-    jsr EnterSelect
+    jsr EnterPass           ; the password first, then the grid with its banner
     lda #120
     sta timer
     rts
