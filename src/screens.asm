@@ -138,7 +138,11 @@ TitleScreen subroutine
     beq .noPush
     TEXT TxPush
     jsr Draw2x
+    jmp .pushed
 .noPush
+    ldx #13                 ; the same 13 lines, so the hero does not move
+    jsr Blank
+.pushed
     ldx #6
     jsr Blank
 
