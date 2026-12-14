@@ -452,6 +452,9 @@ def build():
             "cleared stage and after a game over, so write it down. To enter one, press the console "
             "<b>SELECT</b> switch on the title screen, set the marks in the grid (<b>fire</b> marks "
             "or clears a cell), then go down to <b>OK</b> and press fire.")]
+    shot = Pic(ART / "screens/password.png", 150, 90, 0)
+    shot.hAlign = "CENTER"
+    s += [Spacer(1, 3), shot]
     s += [P("Tips", H2)]
     s += bullets([
         "Shoot first, walk later: enemies that come to you can be cleared from a safe ledge.",
@@ -466,8 +469,6 @@ def build():
             "Based on the C++ game <b>Rockbot</b>. Code written in 6502 assembly with its own "
             "kernel for the Atari 2600, 32K, F4 bankswitching. PAL50, PAL60 and NTSC versions."),
           P("Source and license (GNU GPL v2): github.com/protoman/RockbotAtari")]
-    s += [Spacer(1, 6), strip(["technobot.png", "magebot.png", "dynamitebot.png"], "bosses", 86, 100,
-                              ["", "", ""])]
     doc.build(s)
     print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB)")
 
