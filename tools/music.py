@@ -125,8 +125,8 @@ def tune(sections):
 
 # the stages: bass only, one loop each of 32 steps of 8 frames (4 seconds)
 GAME = [
-    # 1-8
-    "A2 - A2 A3 - A2 G2 - A2 - A2 A3 - C3 - G2  F2 - F2 F3 - F2 F2 - G2 - G2 G3 - E2 G2 -",
+    # Infoway, 2-8
+    "C3 - C3 C3 - E3 - G3 C3 - C3 C3 - D3 - E3  C3 - C3 C3 - E3 - G3 A2 - A2 A2 - B2 - D3",
     "E2 E2 - E2 G2 - E2 - E2 E2 - E2 A2 - G2 -  E2 E2 - E2 G2 - E2 - D2 - D2 D3 - D2 - -",
     "D2 - D3 - D2 - D3 - C2 - C3 - C2 - C3 -  A#2 - A#3 - A#2 - A#3 - C3 - C3 - D3 - C3 -",
     "A2 - - A2 - - C3 - D3 - - D3 - - C3 -  A2 - - A2 - - G2 - E2 - - G2 - - - -",
@@ -134,6 +134,8 @@ GAME = [
     "E2 F2 E2 - E2 F2 E2 - G2 G#2 G2 - E2 - - -  E2 F2 E2 - A2 - G2 - F2 - E2 - D#2 - E2 -",
     "G2 - G2 G2 - G2 A#2 - C3 - C3 C3 - A#2 G2 -  F2 - F2 F2 - F2 G2 - D#2 - D#2 F2 - D2 - -",
     "A2 C3 E3 C3 A2 C3 E3 C3 G2 B2 D3 B2 G2 B2 D3 B2  F2 A2 C3 A2 F2 A2 C3 A2 E2 G#2 B2 G#2 E2 - B2 -",
+    # 9: Chaos City, the intro
+    "A2 - A2 A3 - A2 G2 - A2 - A2 A3 - C3 - G2  F2 - F2 F3 - F2 F2 - G2 - G2 G3 - E2 G2 -",
     # castle 1-5
     "A2 - - - A2 - - - A#2 - - - A2 - - -  A2 - - - A2 - - - G2 - - - G#2 - - -",
     "D2 D2 - - D2 D2 - - D2 D2 - - F2 - E2 -  D2 D2 - - D2 D2 - - C2 C2 - - C#2 - - -",

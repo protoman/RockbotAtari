@@ -216,6 +216,7 @@ ReadInput subroutine
     rts
 
 ; ------------------------------------------------------------------ states
+    ds 2,$EA                ; keeps the dispatch's branches inside one page (the tests count lines)
 Overscan subroutine
     lda state
     bne .notTitle
@@ -298,8 +299,9 @@ Title subroutine
     lda RowIds+7
     cmp #240
     bcc .active
-    lda #0
+    lda #INTRO
     sta level
+    lda #0
     sta weapon
     lda #3
     sta lives
@@ -324,7 +326,7 @@ Title subroutine
 ; level = the cursor on the 3x3 grid (0..8, row by row), room = the castle stage
 ; the middle tile would start. A beaten stage is not offered again; the middle
 ; tile opens when all eight bosses are beaten.
-GridLevel:  .byte 0, 1, 2, 3, 8, 4, 5, 6, 7
+GridLevel:  .byte 1, 2, 3, 4, FIRST_CASTLE, 5, 6, 7, 0
 GridRight:  .byte 1, 2, 0, 4, 5, 3, 7, 8, 6
 GridLeft:   .byte 2, 0, 1, 5, 3, 4, 8, 6, 7
 GridDown:   .byte 3, 4, 5, 6, 7, 8, 0, 1, 2
@@ -345,11 +347,12 @@ EnterPass subroutine
 ; a new game plays the first stage (Chaos City) straight away. After that: the
 ; cursor goes to the first stage still to play, the castle once all eight are beaten
 EnterSelect subroutine
-    lda beaten
+    lda beaten+1            ; the intro stage's bit
     lsr
     bcs .grid
-    lda #0
+    lda #INTRO
     sta level
+    lda #0
     sta weapon
     lda #3
     sta lives
@@ -388,7 +391,9 @@ StageOpen subroutine
     lda beaten
     cmp #$FF
     bne .no
-    lda beaten+1            ; open until the whole castle is beaten
+    lda beaten+1            ; the intro stage too; then open until the whole castle is beaten
+    lsr
+    bcc .no
     and #$1F
     eor #$1F
     rts
@@ -408,6 +413,7 @@ SelectUpdate subroutine
 .castle
     ldx #FIRST_CASTLE       ; castle stage = the first one not beaten yet
     lda beaten+1
+    lsr                     ; (the intro stage's bit comes first)
 .stage
     lsr
     bcc .known
@@ -604,7 +610,7 @@ Play subroutine
     bne .done
     dec lives
     bne .again
-    lda beaten
+    lda beaten+1
     lsr
     bcs .over
     lda #3                  ; the first stage is played until it is beaten

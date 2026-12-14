@@ -63,7 +63,7 @@ PassInit subroutine
     ldx beaten+1
     jsr PassSum
     sta tmp                 ; check
-    and #$E0
+    and #$C0
     ora beaten+1
     sta tmp2                ; high bits + the top of the check
     lda beaten
@@ -104,35 +104,39 @@ PassApply subroutine
     eor #PW_KEY
     sta tmp                 ; low
     lda tmp2
-    and #$1F
+    and #$3F
     tax                     ; high
     lda tmp
     jsr PassSum
     cmp tx
     bne .bad
-    and #$E0
+    and #$C0
     sta ty
     lda tmp2
-    and #$E0
+    and #$C0
     cmp ty
     bne .bad
     lda tmp2
-    and #$1F
-    sta tmp2                ; high: castle stages 1..n beaten
+    and #$3F
+    sta tmp2                ; high: bit 0 the intro stage, 1..5 the castle stages beaten
+    lsr
+    sta ty                  ; the castle stages: 1..n
     clc
     adc #1
-    and tmp2
+    and ty
     bne .bad                ; (a gap)
-    lda tmp2
+    lda ty
     beq .low
     lda tmp
     cmp #$FF                ; the castle needs all eight
     bne .bad
 .low
     lda tmp
+    ora ty
     beq .ok
+    lda tmp2
     lsr
-    bcc .bad                ; the first stage comes first
+    bcc .bad                ; the intro stage comes first
 .ok
     lda tmp
     sta beaten

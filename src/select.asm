@@ -93,9 +93,12 @@ SelectKernel subroutine
     adc SelBase,x
     cpx #1
     bne .block
-    ldx beaten              ; the middle row shows a lock until all 8 are beaten
-    cpx #$FF
-    beq .block
+    sta tmp                 ; the middle row shows a lock until all 8 are beaten
+    jsr SelOpen
+    tax
+    lda tmp
+    cpx #0
+    bne .block
     clc
     adc #4
 .block
@@ -150,17 +153,16 @@ SelectKernel subroutine
     jsr SelSetupText
     ldx level
     lda SelGrid,x
-    cmp #8
+    cmp #9
     bne .level
     lda room                ; the castle: the stage it would start (logic.asm)
 .level
     sta sSel
     tax
-    cpx #8
+    cpx #9
     bcc .normal
-    lda beaten
-    cmp #$FF
-    beq .normal
+    jsr SelOpen
+    bne .normal
     lda #C_06               ; the castle waits for all eight
     jsr SelTextColor
     SELTEXT SxLocked
@@ -173,9 +175,9 @@ SelectKernel subroutine
     jsr SelDraw1x
     jmp SelDone
 .normal
-    cpx #8
+    cpx #9
     bcc .color
-    ldx #8
+    ldx #9
 .color
     lda SelColors,x
     jsr SelTextColor
@@ -189,10 +191,11 @@ SelectKernel subroutine
     lda #C_1C
     jsr SelTextColor
     ldx sSel
-    cpx #8
+    cpx #9
     bcs .sub2
-    lda SelBit,x
-    and beaten
+    txa
+    tay
+    jsr SelBeaten
     beq .sub2
     SELTEXT SxDone
     jmp .small
@@ -216,21 +219,37 @@ SelDone subroutine
 ; for the castle while locked). X is kept.
 SelColor subroutine
     tay
-    cpy #8
+    cpy #9
     beq .castle
-    lda SelBit,y
-    and beaten
+    jsr SelBeaten
     bne .dim
     lda SelColors,y
     rts
 .castle
-    lda beaten
-    cmp #$FF
-    bne .dim
+    jsr SelOpen
+    beq .dim
     lda #C_0E
     rts
 .dim
     lda #C_06
+    rts
+
+; Y = a stage (0..7): A is not 0 when it is beaten
+SelBeaten subroutine
+    lda SelBit,y
+    and beaten
+    rts
+
+; the castle opens with the eight bosses: Z set while it is locked
+SelOpen subroutine
+    lda beaten
+    cmp #$FF
+    bne .locked
+    lda beaten+1
+    and #1                  ; the intro stage
+    rts
+.locked
+    lda #0
     rts
 
 SelBlank subroutine
@@ -317,15 +336,15 @@ SelRowOf:   .byte 0, 0, 0, 1, 1, 1, 2, 2, 2
 SelColOf:   .byte 0, 1, 2, 0, 1, 2, 0, 1, 2
 SelBase:    .byte 0, 4, 12              ; first block of each grid row
 SelBit:     .byte $01, $02, $04, $08, $10, $20, $40, $80
-SelColors:  .byte C_46, C_F6, C_5C, C_9C, C_1C, C_8A, C_38, C_C8, C_0E
+SelColors:  .byte C_A8, C_F6, C_5C, C_9C, C_1C, C_8A, C_38, C_C8, C_46, C_0E
 
-SelNameLo:  .byte <SxA1, <SxA2, <SxA3, <SxA4, <SxA5, <SxA6, <SxA7, <SxA8
+SelNameLo:  .byte <SxA1, <SxA2, <SxA3, <SxA4, <SxA5, <SxA6, <SxA7, <SxA8, <SxA9
             .byte <SxC1, <SxC2, <SxC3, <SxC4, <SxC5
-SelNameHi:  .byte >SxA1, >SxA2, >SxA3, >SxA4, >SxA5, >SxA6, >SxA7, >SxA8
+SelNameHi:  .byte >SxA1, >SxA2, >SxA3, >SxA4, >SxA5, >SxA6, >SxA7, >SxA8, >SxA9
             .byte >SxC1, >SxC2, >SxC3, >SxC4, >SxC5
-SelSubLo:   .byte <SxW1, <SxW2, <SxW3, <SxW4, <SxW5, <SxW6, <SxW7, <SxW8
+SelSubLo:   .byte <SxW1, <SxW2, <SxW3, <SxW4, <SxW5, <SxW6, <SxW7, <SxW8, <SxW9
             .byte <SxCA1, <SxCA2, <SxCA3, <SxCA4, <SxCA5
-SelSubHi:   .byte >SxW1, >SxW2, >SxW3, >SxW4, >SxW5, >SxW6, >SxW7, >SxW8
+SelSubHi:   .byte >SxW1, >SxW2, >SxW3, >SxW4, >SxW5, >SxW6, >SxW7, >SxW8, >SxW9
             .byte >SxCA1, >SxCA2, >SxCA3, >SxCA4, >SxCA5
 
     include "../gen/select.inc"

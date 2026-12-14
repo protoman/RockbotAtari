@@ -13,7 +13,7 @@ MAX_ROWS = 128
 ENEMY_TYPES = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 11, "7": 12, "8": 13}
 ARMORED = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 11, "g": 12, "h": 13}
 BOSS = 6
-FIRST_CASTLE = 8            # levels 9-13 are the castle, in bank 4
+FIRST_CASTLE = 9            # levels 10-14 are the castle
 
 # ---------------------------------------------------------------- level text
 
@@ -222,9 +222,11 @@ def build_room(room, rows, level, number):
             elif ch in ENEMY_TYPES:
                 enemies.append((ENEMY_TYPES[ch], c, r))
             elif ch in ARMORED:
-                if level == 0:
-                    sys.exit(f"{where}: stage 1 cannot have armored enemies")
-                enemies.append((ARMORED[ch] | (((level - 1) % 8 + 1) << 4), c, r))
+                if level in (0, 8):
+                    sys.exit(f"{where}: Infoway and the intro stage cannot have armored enemies")
+                # the previous stage's weapon; the castle starts again from the last stage's
+                armor = level if level < 8 else level - 1
+                enemies.append((ARMORED[ch] | ((armor - 1) % 8 + 1) << 4, c, r))
             elif ch == "B":
                 enemies.append((BOSS, c, r))
     if start is None:
@@ -273,9 +275,9 @@ SPRITES = {
     "EnBee":   "XX....XX XXX..XXX .XXXXXX. ..X..X.. ..XXXX.. ..X..X.. ..XXXX.. ...XX...",
     "EnJump":  "...XX... ..XXXX.. .X.XX.X. XXXXXXXX XXXXXXXX .X....X. X......X XX....XX",
     "EnTur":   "........ ..XXXX.. .XXXXXX. XXX..XXX .XXXXXX. ..XXXX.. .XXXXXX. XXXXXXXX",
-    # bosses, drawn double width: Milonga, Ape, Daisie, Seahorse, Mummy, Mage,
+    # bosses, drawn double width: Technobot, Ape, Daisie, Seahorse, Mummy, Mage,
     # Dynamite, Spike
-    "Boss1":   "..XXXX.. .X.XX.X. XXXXXXXX X.XXXX.X X.X..X.X ..XXXX.. ..X..X.. .XX..XX.",
+    "Boss1":   "..XXXX.. .XXXXXX. XX.XX.XX XXXXXXXX .X.XX.X. XXXXXXXX .X....X. XX....XX",
     "Boss2":   "..XXXX.. XXX..XXX X.XXXX.X XXXXXXXX XXX..XXX XX.XX.XX XX....XX XXX..XXX",
     "Boss3":   ".X.XX.X. XXXXXXXX XX.XX.XX .XXXXXX. XXX..XXX ...XX... .XXXXXX. XX.XX.XX",
     "Boss4":   "..XXX... .XX.XX.. XXXXXX.. ...XXXX. ..XXXXXX .XXXXX.. .XX..... ..XXXX..",
@@ -283,6 +285,8 @@ SPRITES = {
     "Boss6":   "...XX... ..XXXX.. .XXXXXX. XXXXXXXX ..X..X.. .XXXXXX. XXXXXXXX XXXXXXXX",
     "Boss7":   "....X.X. .....X.. ..XXXX.. .X.XX.X. XXXXXXXX X.XXXX.X ..X..X.. .XX..XX.",
     "Boss8":   "X..XX..X .X.XX.X. ..XXXX.. XXX..XXX XXXXXXXX ..XXXX.. .XX..XX. X.X..X.X",
+    # Chaos City, the intro stage: Milonga
+    "BossIntro": "..XXXX.. .X.XX.X. XXXXXXXX X.XXXX.X X.X..X.X ..XXXX.. ..X..X.. .XX..XX.",
     # castle weak points: Super Spinner, Gas Terror, Heavy Tank, Wasper, Dr. Destrin
     "Boss9":   "...XXX.. X..XXXX. XX.X..X. XXX..XXX XXX..XXX .X..X.XX .XXXX..X ..XXX...",
     "Boss10":  "..XXXX.. .X....X. X.XXXX.X X.X..X.X X.X..X.X X.XXXX.X .X....X. ..XXXX..",
@@ -489,7 +493,11 @@ def marks_inc(stages):
     """The title screen's stage marks: two playfield pixels each."""
     where, every = [], [0] * 6
     for i in range(stages):
-        for p in (3 * i + 1, 3 * i + 2):
+        if i == 8:                      # the intro stage has no mark: two pixels that draw nothing
+            where += [(0, 0), (0, 0)]
+            continue
+        slot = i - (i > 8)
+        for p in (3 * slot + 1, 3 * slot + 2):
             half, q = divmod(p, 20)
             if q < 4:
                 reg, mask = 0, 0x10 << q
@@ -505,14 +513,14 @@ def marks_inc(stages):
 
 
 # ---------------------------------------------------------------- the stage select grid
-GRID = [0, 1, 2, 3, 8, 4, 5, 6, 7]        # level of each slot, row by row; 8 = the castle
+GRID = [1, 2, 3, 4, 9, 5, 6, 7, 0]        # level of each slot, row by row (as on the PC); 9 = the castle
 LOCK = "..XXXX.. .X....X. .X....X. XXXXXXXX XXXXXXXX XXX..XXX XXX..XXX XXXXXXXX"
 SEL_BLOCKS = ([(0, 0, v) for v in range(4)]
               + [(1, lock, v) for lock in (0, 1) for v in range(4)]
               + [(2, 0, v) for v in range(4)])
 SEL_TEXTS = [("SxSelect", "SELECT STAGE"), ("SxOver", "GAME OVER"),
              ("SxLocked", "LOCKED"), ("SxBeat", "BEAT ALL 8"), ("SxDone", "STAGE DONE"),
-             ("SxA1", "CHAOS CITY"), ("SxA2", "DEEP JUNGLE"), ("SxA3", "FLOWER FIELD"),
+             ("SxA1", "INFOWAY"), ("SxA9", "CHAOS CITY"), ("SxW9", "NO WEAPON"), ("SxA2", "DEEP JUNGLE"), ("SxA3", "FLOWER FIELD"),
              ("SxA4", "ATLANTIDA"), ("SxA5", "SUN REALM"), ("SxA6", "TRICK CASTLE"),
              ("SxA7", "DARK MINE"), ("SxA8", "CRYSTAL MAZE"),
              *[(f"SxC{i}", f"- CASTLE {i} -") for i in range(1, 6)],
@@ -528,7 +536,7 @@ def select_inc():
     (frame, 8 pixel picture, frame) with 3 between them. One block of 10 rows
     per grid row and cursor place; the castle in the middle has a lock variant."""
     def art_rows(level, lock):
-        a = LOCK if lock else SPRITES[f"Boss{13 if level == 8 else level + 1}"]
+        a = LOCK if lock else SPRITES[f"Boss{13 if level == 9 else level + 1}"]
         return [[int(ch == "X") for ch in r] for r in a.split()]
 
     cols = [[] for _ in range(6)]
@@ -536,7 +544,7 @@ def select_inc():
         slots = []
         for c in range(3):
             framed = v == c + 1
-            art = art_rows(GRID[r * 3 + c], lock and GRID[r * 3 + c] == 8)
+            art = art_rows(GRID[r * 3 + c], lock and GRID[r * 3 + c] == 9)
             cell = [[int(framed)] * 10]
             cell += [[int(framed)] + [p ^ int(framed) for p in row] + [int(framed)] for row in art]
             cell += [[int(framed)] * 10]
@@ -546,15 +554,30 @@ def select_inc():
             assert len(line) == 40
             for k, v8 in enumerate(list(pf_bytes(line[:20])) + list(pf_bytes(line[20:]))):
                 cols[k].append(v8)
+    # a table is 160 bytes in a 256 byte page (no page cross in the kernel): the rest of
+    # each page holds texts, which must not cross a page either
+    pending = list(SEL_TEXTS)
+
+    def texts(n, used):
+        out = ""
+        while pending and used + 30 <= 256 and n:
+            name, s = pending.pop(0)
+            out += f"{name}:\n" + byte_lines(text_bytes(s), 15)
+            used += 30
+            n -= 1
+        return out
     txt = ""
-    for name, data in zip(["SelPF0L", "SelPF1L", "SelPF2L", "SelPF0R", "SelPF1R", "SelPF2R"], cols):
+    names = ["SelPF0L", "SelPF1L", "SelPF2L", "SelPF0R", "SelPF1R", "SelPF2R"]
+    for k, (name, data) in enumerate(zip(names, cols)):
         txt += f"    align 256\n{name}:\n" + byte_lines(data)
+        if k < 5:
+            txt += texts(3, 160)
     txt += "SelX:\n" + byte_lines([10 * i for i in range(len(SEL_BLOCKS))])
     txt += "SelGrid:\n" + byte_lines(GRID)
-    for k, (name, s) in enumerate(SEL_TEXTS):
-        if k % 8 == 0:
-            txt += "    align 256\n"
-        txt += f"{name}:\n" + byte_lines(text_bytes(s), 15)
+    txt += texts(2, 160 + len(SEL_BLOCKS) + 9)
+    k = 0
+    while pending:
+        txt += "    align 256\n" + texts(8, 0)
     return txt
 
 

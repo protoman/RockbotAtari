@@ -499,10 +499,10 @@ StepIfFloor subroutine
 ; per stage: walk speed mask (0 = every frame), hop period, shot period, mode
 BF_FLY      = 1
 BF_TELE     = 2
-BossMask:   .byte 1,   1,   1,   1,   0,   1,   1,   0
-BossHop:    .byte 0,   60,  0,   0,   100, 0,   70,  56
-BossShot:   .byte 80,  130, 90,  50,  120, 60,  65,  48
-BossMode:   .byte 0,   0,   BF_FLY, BF_FLY, 0, BF_TELE, 0, 0
+BossMask:   .byte 1,   1,   1,   1,   0,   1,   1,   0,   1
+BossHop:    .byte 64,  60,  0,   0,   100, 0,   70,  56,  0
+BossShot:   .byte 60,  130, 90,  50,  120, 60,  65,  48,  80
+BossMode:   .byte 0,   0,   BF_FLY, BF_FLY, 0, BF_TELE, 0, 0,   0
 
 Boss subroutine
     ldy level

@@ -22,6 +22,7 @@ ST_END      = 3
 ST_WALK     = 4         ; the walk before the end screen
 ST_SELECT   = 5         ; the grid of stages
 ST_PASS     = 6         ; the password screen
+INTRO       = 8         ; level of the first stage, Chaos City: no weapon, not in the grid
 
 EN_HELMET   = 1
 EN_WALKER   = 2

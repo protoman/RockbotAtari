@@ -16,10 +16,12 @@ their authors.
 Clear a room of enemies to open the door on its right. The last room of each
 stage is a one on one boss fight; beating the boss gives you its weapon.
 
-A new game starts in the first stage (Chaos City) and plays it until it is
+A new game starts in Chaos City (Milonga, no weapon) and plays it until it is
 beaten. After that fire on the title opens the stage select: a 3 x 3 grid with
-the eight masters. Play them in any order; a beaten stage goes dark. The middle tile is
-the castle, locked until all eight are beaten. You get 3 lives per try; lose
+the eight masters, laid out as in the PC game (Deep Jungle, Flower Field,
+Atlantida / Sun Realm, castle, Trick Castle / Dark Mine, Crystal Maze, Infoway).
+Play them in any order; a beaten stage goes dark. The middle tile is the
+castle, locked until all eight are beaten. You get 3 lives per try; lose
 them all and you are back at the grid (dying on purpose is how you pick another
 stage when you lack the right weapon).
 
@@ -28,7 +30,7 @@ password: six columns of four marks. Move over the grid, fire marks or clears a
 cell, then OK (or CANCEL). The screen opens with the password of your progress,
 and it also shows after every cleared stage and after a game over.
 
-- 8 stages, from 3 to 6 rooms plus the boss.
+- Chaos City (the intro) and 8 stages, from 3 to 6 rooms plus the boss.
 - Then 5 castle stages (Lava Pit, Space Base, Power Grid, Factory, Frozen
   Lair). Their bosses are big: the body is part of the room and only a weak
   point high on it can be hurt, so you have to jump or climb to reach it. They

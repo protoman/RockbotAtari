@@ -221,7 +221,7 @@ def strip(names, folder, w=62, h=62, captions=None):
 # ---- game data -------------------------------------------------------------------
 WEAPONS = [  # name, colour code, from, how it behaves
     ("Rock Buster", 0x66, "(start)", "The plain shot. Always with you; the robot is purple."),
-    ("Timed Bomb", 0x46, "Milonga", "Lobbed in an arc. Falls, bounces and blows up."),
+    ("Timed Bomb", 0x46, "Technobot", "Lobbed in an arc. Falls, bounces and blows up."),
     ("Ape Quake", 0xF6, "Apebot", "Runs along the ground and goes through enemies."),
     ("Petals", 0x5C, "Daisiebot", "Weaves up and down in a wave as it flies."),
     ("Sonar Wave", 0x9C, "Seahorsebot", "Passes through walls and platforms."),
@@ -230,15 +230,15 @@ WEAPONS = [  # name, colour code, from, how it behaves
     ("Dynamite", 0x38, "Dynamitebot", "Blasts everything near it. Hits twice as hard."),
     ("Spiked Chain", 0xC8, "Spikebot", "Short reach, hits twice as hard."),
 ]
-STAGES = [  # area, boss, picture, weapon it gives
-    ("Chaos City", "Milonga", "technobot.png"),
-    ("Deep Jungle", "Apebot", "apebot.png"),
-    ("Flower Field", "Daisiebot", "daisiebot.png"),
-    ("Atlantida", "Seahorsebot", "seahorsebot.png"),
-    ("Sun Realm", "Mummybot", "mummybot.jpeg"),
-    ("Trick Castle", "Magebot", "magebot.png"),
-    ("Dark Mine", "Dynamitebot", "dynamitebot.png"),
-    ("Crystal Maze", "Spikebot", "spikebot.png"),
+STAGES = [  # area, boss, picture, the weapon it gives (index in WEAPONS); the grid order of the PC game
+    ("Deep Jungle", "Apebot", "apebot.png", 2),
+    ("Flower Field", "Daisiebot", "daisiebot.png", 3),
+    ("Atlantida", "Seahorsebot", "seahorsebot.png", 4),
+    ("Sun Realm", "Mummybot", "mummybot.jpeg", 5),
+    ("Trick Castle", "Magebot", "magebot.png", 6),
+    ("Dark Mine", "Dynamitebot", "dynamitebot.png", 7),
+    ("Crystal Maze", "Spikebot", "spikebot.png", 8),
+    ("Infoway", "Technobot", "technobot.png", 1),
 ]
 CASTLE = [
     ("Lava Pit", "Super Spinner", "master_spinnister.png",
@@ -376,8 +376,8 @@ def build():
             "weapon of that color can hurt them. In each stage the armored enemies wear the color "
             "of the <b>previous stage's</b> weapon, so you always have the right tool by the time you meet them.")]
     rows = [[P("STAGE", HEAD), P("ARMOR COLOR", HEAD), P("ONLY HURT BY", HEAD)]]
-    for i, (area, boss, _) in enumerate(STAGES[1:], 1):
-        rows.append([P(f"{i + 1}. {area}", CELL), Swatch(WEAPONS[i][1]), P(WEAPONS[i][0], CELLB)])
+    for area, boss, _, wpn in STAGES[:7]:       # Infoway has none: it is where the chain starts
+        rows.append([P(area, CELL), Swatch(WEAPONS[wpn - 1][1]), P(WEAPONS[wpn - 1][0], CELLB)])
     s += [table(rows, [120, 80, 140])]
     s += [P("The eight kinds of enemy", H2)]
     kinds = [("helmet", "Helmet", "Only vulnerable while its shell is lifted. Shoot it twice."),
@@ -396,13 +396,14 @@ def build():
 
     # --- page 7: stages and masters
     s += [Banner("The eight stages"), Spacer(1, 2)]
-    s += [P("Pick a stage on the title screen. The mark above the logo shows the ones you have beaten.")]
+    s += [P("The game starts in <b>Chaos City</b>, against the robot Milonga: it gives no weapon. "
+            "After it you pick the stage on the grid; a beaten stage goes dark.")]
     cells = []
-    for i, (area, boss, pic) in enumerate(STAGES):
+    for i, (area, boss, pic, wpn) in enumerate(STAGES):
         txt = [P(f"<b>{i + 1}. {area.upper()}</b>", style("x", fontSize=8.2, leading=10, alignment=0,
                                                        spaceAfter=1)),
                P(f"Master: <b>{boss}</b>", SMALL),
-               P(f"Weapon: <b>{WEAPONS[i + 1][0]}</b>", SMALL)]
+               P(f"Weapon: <b>{WEAPONS[wpn][0]}</b>", SMALL)]
         cells.append([Pic(ART / "bosses" / pic, 74, 92), txt])
     rows = [[cells[j][0], cells[j][1], cells[j + 1][0], cells[j + 1][1]] for j in range(0, 8, 2)]
     t = Table(rows, colWidths=[80, 88, 80, 92])

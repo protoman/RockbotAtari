@@ -170,9 +170,9 @@ GetScreen subroutine
     lda #C_0E
     jsr TextColor
     lda level
-    cmp #FIRST_CASTLE
+    cmp #8
     bcc .weapon
-    TEXT TxDone             ; the castle gives no weapon
+    TEXT TxDone             ; Infoway and the castle give no weapon
     jsr Draw2x
     ldx #54
     jsr Blank
@@ -393,7 +393,7 @@ Hero subroutine
     cmp #ST_GET
     bne .col
     lda level
-    cmp #FIRST_CASTLE
+    cmp #8
     bcs .col
     ldx level               ; show the new weapon's colour
     inx

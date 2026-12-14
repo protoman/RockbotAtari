@@ -385,7 +385,7 @@ RecOfs subroutine
 ShotWidth:  .byte $10, $30, $20, $30, $30, $20, $20, $30, $10
 WeaponColor:
     .byte C_66, C_46, C_F6, C_5C, C_9C, C_1C, C_8A, C_38, C_C8
-BossColor:  .byte C_46, C_2A, C_5C, C_9A, C_1C, C_6C, C_36, C_CA, C_36, C_C8, C_1E, C_FA, C_44
+BossColor:  .byte C_A8, C_2A, C_5C, C_9A, C_1C, C_6C, C_36, C_CA, C_46, C_36, C_C8, C_1E, C_FA, C_44
 WalkFrames:     .byte 1, 0, 2, 0
 RecordAt:       .byte 0, 3, 6
 PlayerFrameLo:  .byte <SprPlStand, <SprPlRun, <SprPlRun2, <SprPlJump, <SprPlClimb, <SprBoom, <SprBoom2
