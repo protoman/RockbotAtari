@@ -558,6 +558,28 @@ def select_inc():
     return txt
 
 
+PW_TEXTS = [("PwTitle", "PASSWORD"), ("PwOk", "OK"), ("PwFire", "FIRE  MARK"),
+            ("PwBack", "CANCEL")]
+
+
+def pass_inc():
+    """The password screen: cells of 8x5 pixels (off, on, and both with a frame
+    for the cursor) and its texts."""
+    cells = [
+        [0, 0, 0x18, 0, 0],                         # off: a dot
+        [0x3C] * 5,                                 # on: a block
+        [0x7E, 0x42, 0x5A, 0x42, 0x7E],             # off with the cursor
+        [0x7E, 0x7E, 0x7E, 0x7E, 0x7E],             # on with the cursor
+    ]
+    txt = "    align 256\n"
+    for name, rows in zip(["PwOff", "PwOn", "PwOffC", "PwOnC"], cells):
+        txt += f"{name}:\n" + byte_lines(rows)
+    txt += "    align 256\n"
+    for name, s in PW_TEXTS:
+        txt += f"{name}:\n" + byte_lines(text_bytes(s), 15)
+    return txt
+
+
 def main():
     levels_path, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -629,6 +651,7 @@ def main():
         txt += f"{reg}:\n" + byte_lines([logo[y][i] for y in range(4, -1, -1)])
     (out / "text.inc").write_text(txt)
     (out / "select.inc").write_text(select_inc())
+    (out / "pass.inc").write_text(pass_inc())
     (out / "walk.inc").write_text(walk_inc())
     (out / "marks.inc").write_text(marks_inc(len(levels)))
     (out / "hero.inc").write_text(hero_inc(Path(levels_path).parent.parent / "art/hero.txt"))

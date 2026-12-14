@@ -6,7 +6,7 @@
 ;   bank 3  enemies, bosses, shots and collisions
 ;   bank 4  SaveKey and the ending walk
 ;   bank 5    the stage select screen
-;   bank 6    free for code
+;   bank 6    the password screen
 ;   bank 7  every room and their loader
 ; ==============================================================================
     processor 6502
@@ -21,6 +21,7 @@ ST_GET      = 2
 ST_END      = 3
 ST_WALK     = 4         ; the walk before the end screen
 ST_SELECT   = 5         ; the grid of stages
+ST_PASS     = 6         ; the password screen
 
 EN_HELMET   = 1
 EN_WALKER   = 2
@@ -223,6 +224,7 @@ HOMESPOT    = $FFF4+HOME
     include "select.asm"
     STUB 5
     BANK 6
+    include "pass.asm"
     STUB 6
     BANK 7
 LoadRoom7 subroutine

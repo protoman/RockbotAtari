@@ -79,8 +79,12 @@ MainLoop subroutine
     jmp .overscan
 .notWalk
     cmp #ST_SELECT
-    bne .text
+    bcc .text
+    bne .pass
     FAR 5, SelectKernel
+    jmp .overscan
+.pass
+    FAR 6, PassKernel
     jmp .overscan
 .text
     FAR 2, ScreenKernel
@@ -237,8 +241,31 @@ Overscan subroutine
     rts
 .ending
     cmp #ST_SELECT          ; (last, so the other screens keep their exact timing)
-    bne .theEnd
+    bcc .theEnd
+    bne .pass
     jmp SelectUpdate
+.pass
+    FAR 6, PassUpdate       ; X = what happened
+    txa
+    bmi .passLeave
+    beq .passQuiet
+    sec
+    sbc #1
+    jsr PlaySfx             ; (the sound + 1)
+.passQuiet
+    jmp Sound
+.passLeave
+    lsr
+    bcc .passBack
+    lda #1                  ; a password was taken: keep it on the SaveKey too
+    sta savePend
+    jmp EnterSelect
+.passBack
+    lda RowIds+15
+    beq .passTitle
+    jmp EnterSelect
+.passTitle
+    jmp EnterTitle
 .theEnd
     lda timer
     beq .endWait
@@ -283,8 +310,13 @@ Title subroutine
 .active
     lda pressed
     and #BTN_FIRE|BTN_JUMP
-    beq .done
+    beq .noFire
     jmp EnterSelect
+.noFire
+    lda pressed
+    and #BTN_SWAP           ; SELECT: the password
+    beq .done
+    jmp EnterPass
 .done
     rts
 
@@ -298,8 +330,27 @@ GridLeft:   .byte 2, 0, 1, 5, 3, 4, 8, 6, 7
 GridDown:   .byte 3, 4, 5, 6, 7, 8, 0, 1, 2
 GridUp:     .byte 6, 7, 8, 0, 1, 2, 3, 4, 5
 
-; the cursor goes to the first stage still to play, the castle once all eight are beaten
+EnterPass subroutine
+    lda state
+    sta RowIds+15           ; where to go back to
+    lda #ST_PASS
+    sta state
+    FAR 6, PassInit
+    rts
+
+; a new game plays the first stage (Chaos City) straight away. After that: the
+; cursor goes to the first stage still to play, the castle once all eight are beaten
 EnterSelect subroutine
+    lda beaten
+    lsr
+    bcs .grid
+    lda #0
+    sta level
+    sta weapon
+    lda #3
+    sta lives
+    jmp StartLevel
+.grid
     lda #ST_SELECT
     sta state
     lda #0
@@ -342,6 +393,11 @@ StageOpen subroutine
     rts
 
 SelectUpdate subroutine
+    lda pressed
+    and #BTN_SWAP           ; SELECT: the password
+    beq .banner
+    jmp EnterPass
+.banner
     lda timer               ; the game over banner
     beq .castle
     dec timer
@@ -550,6 +606,13 @@ Play subroutine
     bne .done
     dec lives
     bne .again
+    lda beaten
+    lsr
+    bcs .over
+    lda #3                  ; the first stage is played until it is beaten
+    sta lives
+    jmp StartLevel
+.over
     lda #120                ; out of lives: back to the grid
     sta timer
     jsr EnterSelect

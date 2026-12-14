@@ -16,11 +16,16 @@ their authors.
 Clear a room of enemies to open the door on its right. The last room of each
 stage is a one on one boss fight; beating the boss gives you its weapon.
 
-From the title, fire opens the stage select: a 3 x 3 grid with the eight
-masters. Play them in any order; a beaten stage goes dark. The middle tile is
+A new game starts in the first stage (Chaos City) and plays it until it is
+beaten. After that fire on the title opens the stage select: a 3 x 3 grid with
+the eight masters. Play them in any order; a beaten stage goes dark. The middle tile is
 the castle, locked until all eight are beaten. You get 3 lives per try; lose
 them all and you are back at the grid (dying on purpose is how you pick another
 stage when you lack the right weapon).
+
+No SaveKey? Press the console SELECT switch on the title or on the grid for the
+password: six columns of four marks. Move over the grid, fire marks or clears a
+cell, then OK (or CANCEL). The screen opens with the password of your progress.
 
 - 8 stages, from 3 to 6 rooms plus the boss.
 - Then 5 castle stages (Lava Pit, Space Base, Power Grid, Factory, Frozen
@@ -111,13 +116,14 @@ in its game properties.
 | `src/screens.asm`  | bank 2: title, weapon and ending screens              |
 | `src/music.asm`    | bank 2: music player                                  |
 | `src/select.asm`   | bank 5: the stage select grid                         |
+| `src/pass.asm`     | bank 6: the password screen                           |
 | `src/savekey.asm`  | bank 4: SaveKey                                       |
 | `src/walk.asm`     | bank 4: the ending walk                               |
 | `tools/music.py`   | title theme and weapon fanfare, written out as notes  |
 | `src/colors.inc`   | every colour, for NTSC and PAL                        |
 | `src/main.asm`     | bank layout; every room lives in bank 7         |
 
-Bank 3 holds everything that moves besides the player, bank 4 the SaveKey and the ending walk; bank 5 holds the stage select screen and bank 6 is free for code, bank 7 holds every room. The
+Bank 3 holds everything that moves besides the player, bank 4 the SaveKey and the ending walk; bank 5 holds the stage select screen, bank 6 the password screen, bank 7 holds every room. The
 console may power up in any bank, so all eight
 carry the reset vectors and a stub that switches to bank 0.
 

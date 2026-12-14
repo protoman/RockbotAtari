@@ -18,9 +18,7 @@ def check(name, ok, info=""):
 def start(**kw):
     e = Emu(**kw)
     e.run(3)
-    e.tap("fire")           # title -> the grid
-    e.run(3)
-    e.tap("fire")           # stage 1
+    e.tap("fire")           # a new game starts with stage 1
     e.run(3)
     return e
 
@@ -169,13 +167,15 @@ def armored():
 def stage_select():
     e = Emu()
     e.run(3)
+    e["beaten"] = 1                             # the first stage is done
     e.tap("fire")
     e.run(3)
     lines = {e.frame()[0] for _ in range(30)}
-    check("the title opens the stage grid, 262 lines", e["state"] == 5 and e["level"] == 0 and lines == {262},
+    check("the title opens the stage grid, 262 lines", e["state"] == 5 and e["level"] == 1 and lines == {262},
           (e["state"], e["level"], lines))
     e.tap("right")
-    check("right moves the cursor", e["level"] == 1, e["level"])
+    check("right moves the cursor", e["level"] == 2, e["level"])
+    e.tap("left")
     e.tap("down")
     check("down moves the cursor", e["level"] == 4, e["level"])
     e.tap("fire")
@@ -189,7 +189,9 @@ def stage_select():
           (e["state"], e["level"], e["lives"], e["weapon"]))
     e = Emu()
     e.run(3)
+    e["beaten"] = 1
     e.tap("fire")
+    e.tap("left")
     e.tap("left")
     check("the cursor wraps sideways", e["level"] == 2, e["level"])
     e.tap("up")
@@ -219,6 +221,7 @@ def stage_select():
 
 def lives():
     e = start()
+    check("a new game starts in the first stage", (e["state"], e["level"]) == (1, 0), (e["state"], e["level"]))
     check("a stage starts with 3 lives", e["lives"] == 3, e["lives"])
     for want in (2, 1):
         e["php"], e["py"] = 3, 85               # fall out of the room
@@ -226,12 +229,18 @@ def lives():
         check(f"dying costs a life, {want} left", e["lives"] == want and e["state"] == 1 and e["php"] == 8,
               (e["lives"], e["state"]))
     e["php"], e["py"] = 3, 85
+    e.run(150)
+    check("the first stage starts over until it is beaten", (e["state"], e["lives"], e["room"]) == (1, 3, 0),
+          (e["state"], e["lives"], e["room"]))
+    e["beaten"] = 1
+    e["lives"] = 1
+    e["php"], e["py"] = 3, 85
     e.run(30)
     for _ in range(300):
         e.frame()
         if e["state"] == 5:
             break
-    check("losing the last life goes back to the stage grid", e["state"] == 5 and e["level"] == 0,
+    check("losing the last life goes back to the stage grid", e["state"] == 5 and e["level"] == 1,
           (e["state"], e["level"], e["lives"]))
     lines = {e.frame()[0] for _ in range(20)}
     check("the game over banner keeps 262 lines", lines == {262}, lines)
@@ -260,6 +269,120 @@ def lives():
           (e["state"], e["beaten"]))
 
 
+def password_of(beaten):
+    """The same arithmetic as src/pass.asm: six hex digits for a progress."""
+    lo, hi = beaten & 255, beaten >> 8
+
+    # (the carry of the last addition feeds the next one, as on the 6502)
+    a = (3 * lo) & 255
+    b = (5 * hi) & 255
+    c = (b + a) & 255
+    carry = (b + a) > 255
+    c = (c + 0x5A + carry) & 255
+    w0 = lo ^ 0xB7
+    w1 = (hi | (c & 0xE0)) ^ w0
+    w2 = c ^ w1
+    return "".join(f"{v:02X}" for v in (w0, w1, w2))
+
+
+def digits(e):
+    base = e.sym["RowIds"] - 0x80 + 8
+    return "".join(f"{e.ram[base + i]:X}" for i in range(6))
+
+
+def ok(e):
+    """Up from the top row wraps to CANCEL, one more is OK; fire there applies."""
+    e.tap("up")
+    e.tap("up")
+    e.tap("fire")
+    e.run(3)
+
+
+def cancel(e):
+    e.tap("up")
+    e.tap("fire")
+    e.run(3)
+
+
+def password():
+    e = Emu()
+    e.run(3)
+    e.tap("select")
+    e.run(3)
+    lines = {e.frame()[0] for _ in range(30)}
+    check("SELECT on the title opens the password, 262 lines", e["state"] == 6 and lines == {262},
+          (e["state"], lines))
+    check("a new game has the password the tool computes", digits(e) == password_of(0), (digits(e), password_of(0)))
+    cancel(e)
+    check("CANCEL goes back to the title", e["state"] == 0, e["state"])
+    e.tap("select")
+    e.run(3)
+    ok(e)
+    check("applying a new game's password starts the first stage", (e["state"], e["level"]) == (1, 0),
+          (e["state"], e["level"]))
+    for beaten in (0x01, 0x0F, 0xFF, 0x1FF, 0x7FF, 0x1FFF):
+        e = Emu()
+        e.run(3)
+        e["beaten"] = beaten & 255
+        e.ram[e.sym["beaten"] - 0x7F] = beaten >> 8
+        e.tap("fire")
+        e.run(3)
+        e.tap("select")
+        e.run(3)
+        check(f"the screen shows the password of progress {beaten:#x}", digits(e) == password_of(beaten),
+              (digits(e), password_of(beaten)))
+        e["beaten"] = 0
+        e.ram[e.sym["beaten"] - 0x7F] = 0
+        ok(e)
+        got = e["beaten"] | e.ram[e.sym["beaten"] - 0x7F] << 8
+        check(f"applying it restores progress {beaten:#x}", got == beaten and e["state"] == 5, (got, e["state"]))
+    # edit by hand: mark the first cell, move on, clear it again
+    e = Emu()
+    e.run(3)
+    e["beaten"] = 1
+    e.tap("select")
+    e.run(3)
+    before = digits(e)
+    e.tap("fire")
+    after = digits(e)
+    check("fire marks a cell", after != before and after[1:] == before[1:], (before, after))
+    e.tap("right")
+    e.tap("left")
+    ok(e)
+    check("a wrong password is refused", e["state"] == 6 and e["beaten"] == 1, (e["state"], e["beaten"]))
+    e.tap("down")                       # the cursor is on OK: two downs wrap to the top
+    e.tap("down")
+    e.tap("fire")
+    check("fire clears it again", digits(e) == before, (digits(e), before))
+    ok(e)
+    check("and the right one is taken", e["state"] == 5, e["state"])
+    # the grid has its own way in, and SELECT there goes back to the grid
+    e.tap("select")
+    e.run(3)
+    check("SELECT on the grid opens the password", e["state"] == 6, e["state"])
+    cancel(e)
+    check("and CANCEL returns to the grid", e["state"] == 5, e["state"])
+    # no made-up progress: the castle without the eight, or stage 3 without stage 1
+    bad = 0
+    for beaten in (0x100, 0x1FE, 0x04, 0x8E, 0x0300 | 0x7F, 0x0500 | 0xFF):
+        e = Emu()
+        e.run(3)
+        e.tap("select")
+        e.run(3)
+        want = password_of(beaten)
+        base = e.sym["RowIds"] - 0x80 + 8
+        for i, ch in enumerate(want):
+            e.ram[base + i] = int(ch, 16)
+        ok(e)
+        bad += e["state"] == 6 and e["beaten"] == 0
+    check("impossible progress is refused", bad == 6, bad)
+    # every one of the 13-bit values that is possible round trips
+    reach = 0
+    for beaten in [0] + [b for b in range(1, 256) if b & 1] + [255 | (m << 8) for m in (1, 3, 7, 15, 31)]:
+        reach += len(password_of(beaten)) == 6
+    check("passwords are six digits", reach > 100, reach)
+
+
 def music():
     e = Emu()
     e.run(3)
@@ -270,8 +393,6 @@ def music():
         heard.add((e.tia[0x15], e.tia[0x17], e.tia[0x16], e.tia[0x18]))
     check("title music plays", len(heard) > 30, len(heard))
     check("title keeps 262 lines with music", lengths == {262}, lengths)
-    e.tap("fire")
-    e.run(3)
     e.tap("fire")
     e.run(40)
     notes, silent, quiet_sfx, last = set(), 0, True, e["sfxT"]
@@ -919,6 +1040,7 @@ if __name__ == "__main__":
     armored()
     stage_select()
     lives()
+    password()
     music()
     fanfare()
     weapon_switch()
