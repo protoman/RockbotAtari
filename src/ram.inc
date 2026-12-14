@@ -23,7 +23,7 @@ state       ds 1
 level       ds 1        ; 0..7
 room        ds 1
 weapon      ds 1        ; 0 = buster, 1..8 = boss weapons
-owned       ds 1        ; bit n-1 = weapon n
+lives       ds 1        ; left in this try; 0 sends you back to the stage select
 beaten      ds 2        ; one bit per stage beaten (what the SaveKey keeps)
 savePend    ds 1
 buttons     ds 1        ; held (see BTN_*)

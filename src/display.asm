@@ -332,7 +332,16 @@ SetupDisplay subroutine
     lda #COL_LOST
     sta hudBK
     ldx enHP                ; boss: 16 HP, one pixel each
+    jmp .bar
 .noBoss
+    ldx lives               ; elsewhere the second bar shows the lives: blocks of two
+    lda LivesPF2,x
+    sta hud+3
+    lda #0
+    sta hud+4
+    sta hud+5
+    rts
+.bar
     lda BarPF2,x
     sta hud+3
     lda BarPF0,x
@@ -386,6 +395,7 @@ EnemyGfxLo:     .byte <SprEnHelm, <SprEnWalk, <SprEnBee, <SprEnJump, <SprEnTur, 
 EnemyGfxHi:     .byte >SprEnHelm, >SprEnWalk, >SprEnBee, >SprEnJump, >SprEnTur, 0, >SprPickup, >SprBoom, >SprEnHelmO, >SprBoom2, >SprEnBlade, >SprEnBat, >SprEnCharge
 ThemeLo:        .byte <Theme0, <Theme1, <Theme2, <Theme3, <Theme4
 ThemeHi:        .byte >Theme0, >Theme1, >Theme2, >Theme3, >Theme4
+LivesPF2:       .byte $00,$03,$1B,$DB
 BarPF2:         .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
 BarPF0:         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$10,$30,$70,$F0,$F0,$F0,$F0,$F0
 BarPF1:         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$80,$C0,$E0,$F0

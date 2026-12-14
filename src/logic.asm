@@ -74,8 +74,13 @@ MainLoop subroutine
 .screen
     lda state
     cmp #ST_WALK
-    bne .text
+    bne .notWalk
     FAR 4, WalkKernel
+    jmp .overscan
+.notWalk
+    cmp #ST_SELECT
+    bne .text
+    FAR 5, SelectKernel
     jmp .overscan
 .text
     FAR 2, ScreenKernel
@@ -231,7 +236,10 @@ Overscan subroutine
 .keep
     rts
 .ending
-    ; ending
+    cmp #ST_SELECT          ; (last, so the other screens keep their exact timing)
+    bne .theEnd
+    jmp SelectUpdate
+.theEnd
     lda timer
     beq .endWait
     dec timer
@@ -240,6 +248,11 @@ Overscan subroutine
     lda pressed
     and #BTN_FIRE
     beq .done
+    lda #0                  ; a new game: every stage is open again
+    sta beaten
+    sta beaten+1
+    lda #1
+    sta savePend
     jmp EnterTitle
 .done
     rts
@@ -260,51 +273,145 @@ Title subroutine
     bcc .active
     lda #0
     sta level
-    sta owned
     sta weapon
+    lda #3
+    sta lives
     lda savePend
     ora #$80
     sta savePend
     jmp StartLevel
 .active
     lda pressed
-    and #BTN_RIGHT|BTN_UP|BTN_SWAP
-    beq .noNext
-    inc level
-.noNext
-    lda pressed
-    and #BTN_LEFT|BTN_DOWN
-    beq .noPrev
-    dec level
-.noPrev
-    lda level               ; wrap around all stages
-    bpl .low
-    lda #LEVEL_COUNT-1
-.low
-    cmp #LEVEL_COUNT
-    bcc .wrapped
-    lda #0
-.wrapped
-    sta level
-    lda pressed
     and #BTN_FIRE|BTN_JUMP
     beq .done
-    ; a stage picked here starts with the weapons of every stage before it
-    ldx level
-    cpx #FIRST_CASTLE
-    bcc .before
-    ldx #FIRST_CASTLE       ; the castle: every weapon
-.before
-    lda WeaponsBefore,x
-    sta owned
-    lda #0
-    sta weapon
-    jmp StartLevel
+    jmp EnterSelect
 .done
     rts
 
-WeaponsBefore:
-    .byte $00,$01,$03,$07,$0F,$1F,$3F,$7F,$FF
+; ------------------------------------------------------------------ stage select
+; level = the cursor on the 3x3 grid (0..8, row by row), room = the castle stage
+; the middle tile would start. A beaten stage is not offered again; the middle
+; tile opens when all eight bosses are beaten.
+GridLevel:  .byte 0, 1, 2, 3, 8, 4, 5, 6, 7
+GridRight:  .byte 1, 2, 0, 4, 5, 3, 7, 8, 6
+GridLeft:   .byte 2, 0, 1, 5, 3, 4, 8, 6, 7
+GridDown:   .byte 3, 4, 5, 6, 7, 8, 0, 1, 2
+GridUp:     .byte 6, 7, 8, 0, 1, 2, 3, 4, 5
+
+; the cursor goes to the first stage still to play, the castle once all eight are beaten
+EnterSelect subroutine
+    lda #ST_SELECT
+    sta state
+    lda #0
+    sta AUDV0
+    sta AUDV1
+    sta sfxT
+    sta weapon
+    ldx #0
+.find
+    lda GridLevel,x
+    jsr StageOpen
+    bne .found
+    inx
+    cpx #9
+    bne .find
+    ldx #0
+.found
+    stx level
+    rts
+
+; A = a level: Z = 0 when it can be played from the grid
+StageOpen subroutine
+    cmp #FIRST_CASTLE
+    bcs .castle
+    tay
+    lda BitMask,y
+    and beaten
+    eor BitMask,y           ; set when not beaten
+    rts
+.castle
+    lda beaten
+    cmp #$FF
+    bne .no
+    lda beaten+1            ; open until the whole castle is beaten
+    and #$1F
+    eor #$1F
+    rts
+.no
+    lda #0
+    rts
+
+SelectUpdate subroutine
+    lda timer               ; the game over banner
+    beq .castle
+    dec timer
+.castle
+    ldx #FIRST_CASTLE       ; castle stage = the first one not beaten yet
+    lda beaten+1
+.stage
+    lsr
+    bcc .known
+    inx
+    cpx #LEVEL_COUNT
+    bne .stage
+    dex
+.known
+    stx room
+    ldx level
+    lda pressed
+    and #BTN_RIGHT
+    beq .noRight
+    lda GridRight,x
+    jmp .moved
+.noRight
+    lda pressed
+    and #BTN_LEFT
+    beq .noLeft
+    lda GridLeft,x
+    jmp .moved
+.noLeft
+    lda pressed
+    and #BTN_DOWN
+    beq .noDown
+    lda GridDown,x
+    jmp .moved
+.noDown
+    lda pressed
+    and #BTN_UP
+    beq .noMove
+    lda GridUp,x
+.moved
+    sta level
+    lda #SFX_SWAP
+    jsr PlaySfx
+    jmp Sound
+.noMove
+    jsr Sound
+    lda pressed
+    and #BTN_FIRE|BTN_JUMP
+    beq .done
+    ldx level
+    lda GridLevel,x
+    pha
+    jsr StageOpen
+    beq .refuse
+    pla
+    cmp #FIRST_CASTLE
+    bcc .go
+    lda room
+.go
+    sta level
+    lda #3
+    sta lives
+    lda #0
+    sta weapon
+    jmp StartLevel
+.refuse
+    pla
+    lda #SFX_HIT
+    jmp PlaySfx
+.done
+    rts
 
 DEMO_ROOMS = 3                  ; the demo plays the first three rooms of stage 1
     include "demo.inc"
@@ -318,27 +425,7 @@ EnterTitle subroutine
     asl savePend            ; the demo is over
     lsr savePend
     sta AUDV1
-    jsr StartMusic          ; A = 0: the title theme
-    lda beaten              ; preselect the stage after the furthest one beaten
-    sta tmp
-    lda beaten+1
-    sta tmp2
-    ldx #0
-.find
-    lda tmp
-    ora tmp2
-    beq .found
-    lsr tmp2
-    ror tmp
-    inx
-    bne .find
-.found
-    cpx #LEVEL_COUNT
-    bcc .ok
-    ldx #LEVEL_COUNT-1      ; the last one was beaten
-.ok
-    stx level
-    rts
+    jmp StartMusic          ; A = 0: the title theme
 
 ; A = first section. The player's state lives in RowIds (see bank4.asm).
 StartMusic subroutine
@@ -374,8 +461,13 @@ WeaponGet subroutine
 .done
     rts
 .next
-    inc level
+    lda level
+    cmp #FIRST_CASTLE
+    bcc .toSelect
+    inc level               ; the castle goes on stage by stage
     jmp StartLevel
+.toSelect
+    jmp EnterSelect
 
 StartLevel subroutine
     lda #0
@@ -456,6 +548,15 @@ Play subroutine
     beq .alive
     dec pdead
     bne .done
+    dec lives
+    bne .again
+    lda #120                ; out of lives: back to the grid
+    sta timer
+    jsr EnterSelect
+    lda #120
+    sta timer
+    rts
+.again
     jmp StartRoom
 .alive
     lda frame               ; every 128 frames the blocks change
@@ -490,7 +591,7 @@ NextWeapon subroutine
     cpx #9
     bcs .zero
     lda BitMask-1,x
-    and owned
+    and beaten
     beq .next
     stx weapon
     jmp .sfx
@@ -977,13 +1078,7 @@ RoomExit subroutine
     ; boss beaten: a short pause, then the new weapon
     dec timer
     bne .done
-    cpx #FIRST_CASTLE
-    bcs .noWeapon           ; castle bosses give nothing
-    lda BitMask,x
-    ora owned
-    sta owned
-.noWeapon
-    lda level               ; mark this stage as beaten
+    lda level               ; mark this stage as beaten (that is also its weapon)
     and #7
     tay
     lda level

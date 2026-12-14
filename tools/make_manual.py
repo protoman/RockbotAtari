@@ -292,12 +292,14 @@ def build():
         "left joystick port. The left difficulty switch picks the difficulty (see below).",
         "Plug a <b>SaveKey</b> or <b>AtariVox</b> in the right port if you want to keep your progress.",
         "A Genesis / Mega Drive pad works in the left port. The game finds it on the title screen.",
-        "A small mark above the logo on the title screen shows each stage you have beaten.",
-        "Press <b>LEFT / RIGHT</b> to pick a stage, then the <b>fire button</b> to start. "
-        "Choosing a later stage gives you the weapons of every stage before it.",
+        "Press <b>fire</b> on the title screen to open the <b>stage select</b>, a grid with the eight "
+        "masters. Move the cursor with the joystick and press fire to enter a stage. Play them in "
+        "<b>any order</b>: each master you beat gives you its weapon, and its tile goes dark. You have "
+        "<b>3 lives</b> per try; lose them all and you are back at the grid.",
+        "The middle tile is <b>Dr. Destrin's castle</b>: locked until all eight masters are beaten, "
+        "then its five stages follow one another.",
         "<b>RESET</b> brings you back to the title screen at any time.",
-        "Leave the title screen alone for 8 seconds and a <b>demo</b> plays the first stage. "
-        "Press any button to stop it."])
+        "Leave the title screen alone for 8 seconds and a <b>demo</b> plays. Press any button to stop it."])
     s += [P("Controls", H2)]
     rows = [[P("ACTION", HEAD), P("JOYSTICK", HEAD), P("GENESIS PAD", HEAD)],
             [P("Walk", CELLB), P("Left / Right", CELL), P("D-pad", CELL)],
@@ -306,7 +308,6 @@ def build():
             [P("Climb a ladder", CELLB), P("Up / Down at the ladder", CELL), P("D-pad", CELL)],
             [P("Change weapon", CELLB), P("<b>Down + fire</b>, or SELECT, or the fire button of the "
                                          "second controller", CELL), P("Same", CELL)],
-            [P("Choose stage", CELLB), P("Left / Right, then fire", CELL), P("Same", CELL)],
             [P("Back to title", CELLB), P("RESET", CELL), P("RESET", CELL)]]
     s += [table(rows, [86, 160, 94])]
     s += [P("Difficulty", H2),
@@ -330,7 +331,8 @@ def build():
           P("<b>Energy.</b> You have 8 bars of energy, shown in yellow at the bottom of the screen "
             "(the boss has a white bar). Touching an enemy or its shot costs one bar and knocks you "
             "back. Energy <b>carries over</b> from room to room. It refills when a stage begins, when "
-            "you enter a boss room and after you lose a life."),
+            "you enter a boss room and after you lose a life. The white blocks under the yellow bar "
+            "are your <b>lives</b> (outside boss rooms)."),
           P("<b>Boss rooms.</b> The last room of a stage is a one-on-one fight. Beat the master and you "
             "win its weapon.")]
     s += [PageBreak()]

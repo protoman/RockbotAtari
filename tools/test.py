@@ -18,14 +18,16 @@ def check(name, ok, info=""):
 def start(**kw):
     e = Emu(**kw)
     e.run(3)
-    e.tap("fire")
+    e.tap("fire")           # title -> the grid
+    e.run(3)
+    e.tap("fire")           # stage 1
     e.run(3)
     return e
 
 
 def goto(e, level, room):
     """Reload through the death path (level and room count from 0)."""
-    e["level"], e["room"], e["pdead"], e["state"] = level, room, 1, 1
+    e["level"], e["room"], e["pdead"], e["state"], e["lives"] = level, room, 1, 1, 3
     e.run(3)
 
 
@@ -114,14 +116,18 @@ def boss_and_save():
     check("boss has 16 HP", e["enHP"] == 16, e["enHP"])
     e["enHP"] = 0
     e.run(150)
-    check("beating a boss gives its weapon", e["owned"] == 1 and e["state"] == 2,
-          (e["owned"], e["state"]))
+    check("beating a boss gives its weapon", e["beaten"] == 1 and e["state"] == 2,
+          (e["beaten"], e["state"]))
     check("SaveKey record written", bytes(e.key.mem[0x7F40:0x7F45]) == b"RL\x01\x00\xa4",
           bytes(e.key.mem[0x7F40:0x7F45]))
     e.run(80)
     e.tap("fire")
     e.run(3)
-    check("next stage starts", e["level"] == 1 and e["state"] == 1)
+    check("a beaten boss sends you back to the grid, on the next stage",
+          e["state"] == 5 and e["level"] == 1, (e["state"], e["level"]))
+    e.tap("fire")
+    e.run(3)
+    check("next stage starts", e["level"] == 1 and e["state"] == 1 and e["lives"] == 3)
     e.tap("select")
     check("SELECT changes weapon", e["weapon"] == 1)
     e.tap("fire2")
@@ -132,8 +138,10 @@ def boss_and_save():
     e = Emu()
     e.key = key
     e.run(4)
-    check("SaveKey read at power on", e["beaten"] == 1 and e["level"] == 1,
-          (e["beaten"], e["level"]))
+    e.tap("fire")
+    e.run(3)
+    check("SaveKey read at power on, the grid starts on the next stage",
+          e["beaten"] == 1 and e["state"] == 5 and e["level"] == 1, (e["beaten"], e["level"]))
     e = Emu(savekey=False)
     e.run(4)
     check("boots without a SaveKey", e["beaten"] == 0 and e["state"] == 0)
@@ -146,7 +154,7 @@ def armored():
     i = next(i for i, t in enumerate(types) if t >> 4)
 
     def shoot(weapon):
-        e["weapon"], e["owned"], e["pinv"] = weapon, 255, 200
+        e["weapon"], e["pinv"] = weapon, 200
         base = e.sym["enRec"] - 0x80 + 3 * i
         e.ram[base + 1], e.ram[base + 2] = e["px"] + 24, e["py"]
         before = e.ram[e.sym["enHP"] - 0x80 + i]
@@ -161,12 +169,95 @@ def armored():
 def stage_select():
     e = Emu()
     e.run(3)
-    for _ in range(4):
-        e.tap("right")
     e.tap("fire")
     e.run(3)
-    check("stage select starts stage 5", e["level"] == 4 and e["owned"] == 15,
-          (e["level"], e["owned"]))
+    lines = {e.frame()[0] for _ in range(30)}
+    check("the title opens the stage grid, 262 lines", e["state"] == 5 and e["level"] == 0 and lines == {262},
+          (e["state"], e["level"], lines))
+    e.tap("right")
+    check("right moves the cursor", e["level"] == 1, e["level"])
+    e.tap("down")
+    check("down moves the cursor", e["level"] == 4, e["level"])
+    e.tap("fire")
+    e.run(3)
+    check("the castle is locked", e["state"] == 5, e["state"])
+    e.tap("down")
+    e.tap("fire")
+    e.run(3)
+    check("the grid starts the picked stage with 3 lives and the buster",
+          (e["state"], e["level"], e["lives"], e["weapon"]) == (1, 6, 3, 0),
+          (e["state"], e["level"], e["lives"], e["weapon"]))
+    e = Emu()
+    e.run(3)
+    e.tap("fire")
+    e.tap("left")
+    check("the cursor wraps sideways", e["level"] == 2, e["level"])
+    e.tap("up")
+    check("up wraps to the bottom row", e["level"] == 8, e["level"])
+    e = Emu()
+    e.run(3)
+    e["beaten"] = 0b0000_0111
+    e.tap("fire")
+    e.run(3)
+    check("the cursor starts on the first stage left", e["level"] == 3, e["level"])
+    e.tap("up")                                 # stage 1: beaten, nothing starts
+    e.tap("fire")
+    e.run(3)
+    check("a beaten stage is not played again", e["state"] == 5 and e["level"] == 0,
+          (e["state"], e["level"]))
+    e = Emu()
+    e.run(3)
+    e["beaten"] = 255
+    e.tap("fire")
+    e.run(3)
+    check("the grid starts on the castle when the eight are beaten", e["level"] == 4, e["level"])
+    e.tap("fire")
+    e.run(3)
+    check("the castle starts at its first stage", (e["state"], e["level"]) == (1, 8),
+          (e["state"], e["level"]))
+
+
+def lives():
+    e = start()
+    check("a stage starts with 3 lives", e["lives"] == 3, e["lives"])
+    for want in (2, 1):
+        e["php"], e["py"] = 3, 85               # fall out of the room
+        e.run(100)
+        check(f"dying costs a life, {want} left", e["lives"] == want and e["state"] == 1 and e["php"] == 8,
+              (e["lives"], e["state"]))
+    e["php"], e["py"] = 3, 85
+    e.run(30)
+    for _ in range(300):
+        e.frame()
+        if e["state"] == 5:
+            break
+    check("losing the last life goes back to the stage grid", e["state"] == 5 and e["level"] == 0,
+          (e["state"], e["level"], e["lives"]))
+    lines = {e.frame()[0] for _ in range(20)}
+    check("the game over banner keeps 262 lines", lines == {262}, lines)
+    e.run(130)
+    e.tap("fire")
+    e.run(3)
+    check("and the stage can be tried again with new lives", (e["state"], e["lives"]) == (1, 3),
+          (e["state"], e["lives"]))
+    e = Emu()
+    e.run(3)
+    e["beaten"] = 255
+    e.tap("fire")
+    e.run(3)
+    e.tap("fire")
+    e.run(3)
+    goto(e, 12, 5)
+    e["enHP"] = 0
+    e.run(250)
+    e.tap("fire")
+    e.run(20)
+    e.tap("fire")
+    e.run(200)
+    e.tap("fire")
+    e.run(3)
+    check("the ending starts a new game", e["state"] == 0 and e["beaten"] == 0 and e.ram[e.sym["beaten"] - 0x7F] == 0,
+          (e["state"], e["beaten"]))
 
 
 def music():
@@ -179,6 +270,8 @@ def music():
         heard.add((e.tia[0x15], e.tia[0x17], e.tia[0x16], e.tia[0x18]))
     check("title music plays", len(heard) > 30, len(heard))
     check("title keeps 262 lines with music", lengths == {262}, lengths)
+    e.tap("fire")
+    e.run(3)
     e.tap("fire")
     e.run(40)
     notes, silent, quiet_sfx, last = set(), 0, True, e["sfxT"]
@@ -194,7 +287,7 @@ def music():
     check("the other channel is left to the effects", quiet_sfx)
     tunes = set()
     for level in range(13):
-        e["level"] = level                      # the music only reads this
+        e["level"], e["lives"], e["php"] = level, 3, 8     # the music only reads the level
         while e["frame"] != 255:
             e.frame()
         tune = []
@@ -289,6 +382,8 @@ def hit_points():
     goto(e, 0, 3)
     e["php"], e["enHP"] = 2, 0
     e.run(230)
+    e.tap("fire")
+    e.run(3)
     e.tap("fire")
     e.run(3)
     check("a new stage starts with full HP", e["level"] == 1 and e["php"] == 8,
@@ -551,7 +646,7 @@ def weapons():
             kill_all(e)
         if x is not None:
             e["px"] = x
-        e["weapon"], e["owned"], e["pdir"] = weapon, 255, 0
+        e["weapon"], e["pdir"] = weapon, 0
         e.frame()
         e.frame("fire")
         path = []
@@ -590,7 +685,7 @@ def weapons():
         e.ram[base + 3 * i + 1] = e["px"] + 32 + 12 * i
         e.ram[base + 3 * i + 2] = e["py"]
         e.ram[hp + i] = 2 if i < 2 else 0
-    e["weapon"], e["owned"], e["pinv"] = 7, 255, 250
+    e["weapon"], e["pinv"] = 7, 250
     e.frame()
     e.frame("fire")
     e.run(40)
@@ -641,6 +736,9 @@ def pal_versions():
         seen |= {e.frame()[0] for _ in range(20)}
         e.tap("fire")
         e.run(3)
+        seen |= {e.frame()[0] for _ in range(20)}
+        e.tap("fire")
+        e.run(3)
         seen |= {e.frame()[0] for _ in range(200)}
         check(f"{name}: {lines} lines on the title and in game", seen == {lines} and e["state"] == 1,
               (seen, e["state"]))
@@ -653,7 +751,7 @@ def pal_versions():
 
 def weapon_switch():
     e = start()
-    e["owned"] = 3
+    e["beaten"] = 3
     e.frame("down")
     e.frame("down", "fire")
     check("down + button changes weapon without a shot",
@@ -664,23 +762,19 @@ def weapon_switch():
 
 
 def castle():
-    e = Emu()
-    e.run(3)
-    e.tap("left")
-    check("stage select wraps to the last castle stage", e["level"] == 12, e["level"])
-    e.tap("fire")
-    e.run(3)
-    check("castle stages start with every weapon",
-          e["state"] == 1 and e["owned"] == 255, (e["state"], e["owned"]))
-
     e = start()
-    goto(e, 7, 6)                               # eighth bot: the castle follows
+    e["beaten"] = 0x7F
+    goto(e, 7, 6)                               # eighth bot: the castle opens
     e["enHP"] = 0
     e.run(250)
     e.tap("fire")
     e.run(3)
-    check("the castle follows the eighth stage", (e["level"], e["state"]) == (8, 1),
-          (e["level"], e["state"]))
+    check("the grid opens the castle after the eighth stage", (e["state"], e["level"]) == (5, 4),
+          (e["state"], e["level"]))
+    e.tap("fire")
+    e.run(3)
+    check("the castle starts with every weapon", (e["state"], e["level"], e["beaten"]) == (1, 8, 255),
+          (e["state"], e["level"], e["beaten"]))
 
     hp = {}
     cases = [(0, w) for w in range(9)] + [(1, 0)]    # mouth closed with each weapon, open
@@ -719,11 +813,11 @@ def castle():
         lengths.add(e.frames[-1][0])
     check("shots hurt the core", e["enHP"] < before, e["enHP"])
     check("castle boss room keeps 262 lines", lengths == {262}, lengths)
-    owned = e["owned"]
+    owned = e["beaten"]
     e["enHP"] = 0
     e.run(150)
-    check("a castle boss gives no weapon", e["state"] == 2 and e["owned"] == owned,
-          (e["state"], e["owned"]))
+    check("a castle boss gives no weapon", e["state"] == 2 and e["beaten"] == owned,
+          (e["state"], e["beaten"]))
     check("stage done screen keeps 262 lines", e.frame()[0] == 262)
     check("castle progress is saved", e.key.mem[0x7F43] == 1, e.key.mem[0x7F42:0x7F44])
     key = e.key
@@ -731,15 +825,16 @@ def castle():
     e.key = key
     e.run(4)
     beaten = lambda e: e.ram[e.sym["beaten"] - 0x80] | e.ram[e.sym["beaten"] - 0x7F] << 8
-    check("castle progress is read back", (beaten(e), e["level"]) == (0x100, 9),
-          (beaten(e), e["level"]))
+    check("castle progress is read back", beaten(e) == 0x100, beaten(e))
 
     old = Emu().key                             # a save made by an earlier ROM
     old.mem[0x7F40:0x7F44] = b"RK" + bytes([5, 5 ^ 0xA5])
     e = Emu()
     e.key = old
     e.run(4)
-    check("an old save is converted", (beaten(e), e["level"]) == (0x1F, 5),
+    e.tap("fire")
+    e.run(3)
+    check("an old save is converted", (beaten(e), e["level"]) == (0x1F, 6),
           (beaten(e), e["level"]))
 
     e = start()
@@ -793,7 +888,7 @@ def fuzz(frames):
     for level, n in enumerate(ROOMS):
         for room in range(n):
             goto(e, level, room)
-            e["owned"] = 255
+            e["lives"] = 3
             held = ()
             for f in range(frames):
                 if f % 12 == 0:
@@ -823,6 +918,7 @@ if __name__ == "__main__":
     boss_and_save()
     armored()
     stage_select()
+    lives()
     music()
     fanfare()
     weapon_switch()

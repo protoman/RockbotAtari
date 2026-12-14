@@ -129,24 +129,18 @@ TitleScreen subroutine
     sta PF2
 
     jsr SetupText
-    ldx #8
+    ldx #14
     jsr Blank
     lda #C_0E
     jsr TextColor
-    ldx level
-    lda StageLo,x
-    ldy StageHi,x
-    jsr SetText
+    lda frame               ; blinks
+    and #$20
+    beq .noPush
+    TEXT TxPush
     jsr Draw2x
+.noPush
     ldx #6
     jsr Blank
-    lda #C_1C
-    jsr TextColor
-    ldx level
-    lda AreaLo,x
-    ldy AreaHi,x
-    jsr SetText
-    jsr Draw2x
 
     ; ---- the hero
     ldx #4

@@ -5,7 +5,8 @@
 ;   bank 2  title / weapon-get / ending screens, music
 ;   bank 3  enemies, bosses, shots and collisions
 ;   bank 4  SaveKey and the ending walk
-;   bank 5, 6  free for code
+;   bank 5    the stage select screen
+;   bank 6    free for code
 ;   bank 7  every room and their loader
 ; ==============================================================================
     processor 6502
@@ -19,6 +20,7 @@ ST_PLAY     = 1
 ST_GET      = 2
 ST_END      = 3
 ST_WALK     = 4         ; the walk before the end screen
+ST_SELECT   = 5         ; the grid of stages
 
 EN_HELMET   = 1
 EN_WALKER   = 2
@@ -218,6 +220,7 @@ HOMESPOT    = $FFF4+HOME
     include "walk.asm"
     STUB 4
     BANK 5
+    include "select.asm"
     STUB 5
     BANK 6
     STUB 6

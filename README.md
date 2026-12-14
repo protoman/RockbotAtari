@@ -16,6 +16,12 @@ their authors.
 Clear a room of enemies to open the door on its right. The last room of each
 stage is a one on one boss fight; beating the boss gives you its weapon.
 
+From the title, fire opens the stage select: a 3 x 3 grid with the eight
+masters. Play them in any order; a beaten stage goes dark. The middle tile is
+the castle, locked until all eight are beaten. You get 3 lives per try; lose
+them all and you are back at the grid (dying on purpose is how you pick another
+stage when you lack the right weapon).
+
 - 8 stages, from 3 to 6 rooms plus the boss.
 - Then 5 castle stages (Lava Pit, Space Base, Power Grid, Factory, Frozen
   Lair). Their bosses are big: the body is part of the room and only a weak
@@ -38,7 +44,8 @@ stage is a one on one boss fight; beating the boss gives you its weapon.
 - Hard mode: set the left difficulty switch to A. Hits cost 2 HP and capsules give 1; the title marks turn red.
 - Leave the title screen alone for 8 seconds and a demo plays the first rooms of stage 1 (any button stops it).
 - Each of the 8 stage bosses takes triple damage from the previous stage's weapon.
-- Picking a stage on the title screen gives you the weapons of all earlier ones.
+- Weapons come from beating the masters, in whatever order you pick them; the castle has all eight.
+- The white blocks under the energy bar show your lives.
 - With a SaveKey (or AtariVox) in the right port, progress is saved after each boss.
 
 ## Controls
@@ -51,8 +58,8 @@ stage is a one on one boss fight; beating the boss gives you its weapon.
 | Ladders       | up / down while touching one | d-pad                    |
 | Change weapon | down + button, SELECT, or the button of the second controller | same |
 
-RESET returns to the title. On the title screen, left / right choose the stage
-and the button starts it.
+RESET returns to the title. On the title screen the button opens the stage
+grid; the stick moves the cursor and the button starts the stage.
 
 The Genesis pad is detected on the title screen. The second button of a Master
 System pad cannot be read by an unmodified 2600.
@@ -103,13 +110,14 @@ in its game properties.
 | `src/kernel.asm`   | bank 1: gameplay kernel (+ display setup)             |
 | `src/screens.asm`  | bank 2: title, weapon and ending screens              |
 | `src/music.asm`    | bank 2: music player                                  |
+| `src/select.asm`   | bank 5: the stage select grid                         |
 | `src/savekey.asm`  | bank 4: SaveKey                                       |
 | `src/walk.asm`     | bank 4: the ending walk                               |
 | `tools/music.py`   | title theme and weapon fanfare, written out as notes  |
 | `src/colors.inc`   | every colour, for NTSC and PAL                        |
 | `src/main.asm`     | bank layout; every room lives in bank 7         |
 
-Bank 3 holds everything that moves besides the player, bank 4 the SaveKey and the ending walk; banks 5 and 6 are free for code, bank 7 holds every room. The
+Bank 3 holds everything that moves besides the player, bank 4 the SaveKey and the ending walk; bank 5 holds the stage select screen and bank 6 is free for code, bank 7 holds every room. The
 console may power up in any bank, so all eight
 carry the reset vectors and a stub that switches to bank 0.
 

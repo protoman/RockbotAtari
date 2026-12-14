@@ -329,7 +329,7 @@ TEXTS = [
     *[(f"TxStage{i + 8}", f"- CASTLE {i} -") for i in range(1, 6)],
     ("TxArea9", "LAVA PIT"), ("TxArea10", "SPACE BASE"), ("TxArea11", "POWER GRID"),
     ("TxArea12", "FACTORY"), ("TxArea13", "FROZEN LAIR"),
-    ("TxDone", "STAGE DONE"),
+    ("TxDone", "STAGE DONE"), ("TxPush", "PRESS FIRE"),
     ("TxArea1", "CHAOS CITY"), ("TxArea2", "DEEP JUNGLE"), ("TxArea3", "FLOWER FIELD"),
     ("TxArea4", "ATLANTIDA"), ("TxArea5", "SUN REALM"), ("TxArea6", "TRICK CASTLE"),
     ("TxArea7", "DARK MINE"), ("TxArea8", "CRYSTAL MAZE"),
@@ -504,6 +504,60 @@ def marks_inc(stages):
             + "PipAll:\n" + byte_lines(every))
 
 
+# ---------------------------------------------------------------- the stage select grid
+GRID = [0, 1, 2, 3, 8, 4, 5, 6, 7]        # level of each slot, row by row; 8 = the castle
+LOCK = "..XXXX.. .X....X. .X....X. XXXXXXXX XXXXXXXX XXX..XXX XXX..XXX XXXXXXXX"
+SEL_BLOCKS = ([(0, 0, v) for v in range(4)]
+              + [(1, lock, v) for lock in (0, 1) for v in range(4)]
+              + [(2, 0, v) for v in range(4)])
+SEL_TEXTS = [("SxSelect", "SELECT STAGE"), ("SxOver", "GAME OVER"),
+             ("SxLocked", "LOCKED"), ("SxBeat", "BEAT ALL 8"), ("SxDone", "STAGE DONE"),
+             ("SxA1", "CHAOS CITY"), ("SxA2", "DEEP JUNGLE"), ("SxA3", "FLOWER FIELD"),
+             ("SxA4", "ATLANTIDA"), ("SxA5", "SUN REALM"), ("SxA6", "TRICK CASTLE"),
+             ("SxA7", "DARK MINE"), ("SxA8", "CRYSTAL MAZE"),
+             *[(f"SxC{i}", f"- CASTLE {i} -") for i in range(1, 6)],
+             ("SxW1", "TIMED BOMB"), ("SxW2", "APE QUAKE"), ("SxW3", "PETALS"),
+             ("SxW4", "SONAR WAVE"), ("SxW5", "DESERT STORM"), ("SxW6", "MAGIC STAR"),
+             ("SxW7", "DYNAMITE"), ("SxW8", "SPIKED CHAIN"),
+             ("SxCA1", "LAVA PIT"), ("SxCA2", "SPACE BASE"), ("SxCA3", "POWER GRID"),
+             ("SxCA4", "FACTORY"), ("SxCA5", "FROZEN LAIR")]
+
+
+def select_inc():
+    """Rows of the 3x3 portrait grid as 40 playfield pixels: three slots of 10
+    (frame, 8 pixel picture, frame) with 3 between them. One block of 10 rows
+    per grid row and cursor place; the castle in the middle has a lock variant."""
+    def art_rows(level, lock):
+        a = LOCK if lock else SPRITES[f"Boss{13 if level == 8 else level + 1}"]
+        return [[int(ch == "X") for ch in r] for r in a.split()]
+
+    cols = [[] for _ in range(6)]
+    for r, lock, v in SEL_BLOCKS:
+        slots = []
+        for c in range(3):
+            framed = v == c + 1
+            art = art_rows(GRID[r * 3 + c], lock and GRID[r * 3 + c] == 8)
+            cell = [[int(framed)] * 10]
+            cell += [[int(framed)] + [p ^ int(framed) for p in row] + [int(framed)] for row in art]
+            cell += [[int(framed)] * 10]
+            slots.append(cell)
+        for y in range(10):
+            line = [0] * 2 + slots[0][y] + [0] * 3 + slots[1][y] + [0] * 3 + slots[2][y] + [0] * 2
+            assert len(line) == 40
+            for k, v8 in enumerate(list(pf_bytes(line[:20])) + list(pf_bytes(line[20:]))):
+                cols[k].append(v8)
+    txt = ""
+    for name, data in zip(["SelPF0L", "SelPF1L", "SelPF2L", "SelPF0R", "SelPF1R", "SelPF2R"], cols):
+        txt += f"    align 256\n{name}:\n" + byte_lines(data)
+    txt += "SelX:\n" + byte_lines([10 * i for i in range(len(SEL_BLOCKS))])
+    txt += "SelGrid:\n" + byte_lines(GRID)
+    for k, (name, s) in enumerate(SEL_TEXTS):
+        if k % 8 == 0:
+            txt += "    align 256\n"
+        txt += f"{name}:\n" + byte_lines(text_bytes(s), 15)
+    return txt
+
+
 def main():
     levels_path, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -574,6 +628,7 @@ def main():
                              "LogoPF0R", "LogoPF1R", "LogoPF2R"]):
         txt += f"{reg}:\n" + byte_lines([logo[y][i] for y in range(4, -1, -1)])
     (out / "text.inc").write_text(txt)
+    (out / "select.inc").write_text(select_inc())
     (out / "walk.inc").write_text(walk_inc())
     (out / "marks.inc").write_text(marks_inc(len(levels)))
     (out / "hero.inc").write_text(hero_inc(Path(levels_path).parent.parent / "art/hero.txt"))
