@@ -5,7 +5,7 @@ import sys
 
 from emu import ROOT, Emu
 
-ROOMS = (3, 3, 4, 4, 5, 5, 6, 6, 5, 4, 4, 5, 5, 6)
+ROOMS = (5, 4, 5, 5, 6, 6, 7, 7, 4, 4, 4, 5, 5, 6)
 failed = []
 
 
@@ -131,8 +131,10 @@ def boss_and_save():
     check("a beaten boss shows the password first", e["state"] == 6 and digits(e) == password_of(0x101),
           (e["state"], digits(e)))
     cancel(e)
-    check("a beaten boss sends you back to the grid, on the first stage left",
-          e["state"] == 5 and e["level"] == 0, (e["state"], e["level"]))
+    check("a beaten boss sends you back to the grid, on the middle tile",
+          e["state"] == 5 and e["level"] == 4, (e["state"], e["level"]))
+    e.tap("left")
+    e.tap("up")                                 # the first tile: Deep Jungle
     e.tap("fire")
     e.run(3)
     check("next stage starts", e["level"] == 1 and e["state"] == 1 and e["lives"] == 3)
@@ -148,8 +150,8 @@ def boss_and_save():
     e.run(4)
     e.tap("fire")
     e.run(3)
-    check("SaveKey read at power on, the grid starts on the next stage",
-          e["beaten"] == 1 and e["state"] == 5 and e["level"] == 0, (e["beaten"], e["level"]))
+    check("SaveKey read at power on, the grid starts on the middle tile",
+          e["beaten"] == 1 and e["state"] == 5 and e["level"] == 4, (e["beaten"], e["level"]))
     e = Emu(savekey=False)
     e.run(4)
     check("boots without a SaveKey", e["beaten"] == 0 and e["state"] == 0)
@@ -174,6 +176,39 @@ def armored():
     check("armored enemy takes its weapon", shoot(types[i] >> 4) > 0)
 
 
+def boss_weakness():
+    """Each boss takes 3 from the weapon before it in the chain, and is not
+    broken by any hit (an old bug trashed the enemy table)."""
+    chain = [1, 6, 5, 3, 2, 0, 4, 7]
+    for k, lv in enumerate(chain):
+        weak = chain[k - 1] + 1
+        e = start()
+        goto(e, lv, ROOMS[lv] - 1)
+        slot = next(i for i in range(3) if e.ram[e.sym["enRec"] - 0x80 + 3 * i] & 15 == 6)
+
+        def hit(weapon):
+            """damage of the first shot that lands (weapons fly differently: try a few heights)"""
+            e["weapon"], e["pinv"] = weapon, 200
+            base = e.sym["enRec"] - 0x80 + 3 * slot
+            for dy in (0, -8, 8, -16, 16, 4, -4):
+                before = e.ram[e.sym["enHP"] - 0x80 + slot]
+                e.run(20)
+                e.tap("fire")
+                for _ in range(40):
+                    e.ram[base + 1], e.ram[base + 2] = e["px"] + 24, e["py"] + dy
+                    e.run(1)
+                if e.ram[e.sym["enHP"] - 0x80 + slot] != before:
+                    return before - e.ram[e.sym["enHP"] - 0x80 + slot]
+            return 0
+
+        d_weak = hit(weak)
+        e.run(30)
+        d_buster = hit(0)
+        check(f"boss {lv} takes 3 from weapon {weak}, 1 from the buster",
+              (d_weak, d_buster) == (3, 1) and e.ram[e.sym["enRec"] - 0x80 + 3 * slot] & 15 == 6,
+              (d_weak, d_buster))
+
+
 def stage_select():
     e = Emu()
     e.run(3)
@@ -181,12 +216,12 @@ def stage_select():
     e.tap("fire")
     e.run(3)
     lines = {e.frame()[0] for _ in range(30)}
-    check("the title opens the stage grid, 262 lines", e["state"] == 5 and e["level"] == 0 and lines == {262},
+    check("the title opens the stage grid, 262 lines", e["state"] == 5 and e["level"] == 4 and lines == {262},
           (e["state"], e["level"], lines))
     e.tap("right")
-    check("right moves the cursor", e["level"] == 1, e["level"])
-    e.tap("down")
-    check("down moves the cursor", e["level"] == 4, e["level"])
+    check("right moves the cursor", e["level"] == 5, e["level"])
+    e.tap("left")
+    check("left moves the cursor", e["level"] == 4, e["level"])
     e.tap("fire")
     e.run(3)
     check("the castle is locked", e["state"] == 5, e["state"])
@@ -200,8 +235,12 @@ def stage_select():
     e.run(3)
     setb(e)
     e.tap("fire")
-    e.tap("left")
-    check("the cursor wraps sideways", e["level"] == 2, e["level"])
+    e.tap("right")
+    e.tap("right")
+    check("the cursor wraps sideways", e["level"] == 3, e["level"])
+    e.tap("right")
+    e.tap("right")
+    e.tap("up")
     e.tap("up")
     check("up wraps to the bottom row", e["level"] == 8, e["level"])
     e = Emu()
@@ -209,8 +248,9 @@ def stage_select():
     setb(e, 0b0000_0111)
     e.tap("fire")
     e.run(3)
-    check("the cursor starts on the first stage left", e["level"] == 2, e["level"])
-    e.tap("up")                                 # Infoway: beaten, nothing starts
+    check("the cursor always starts on the middle tile", e["level"] == 4, e["level"])
+    e.tap("down")
+    e.tap("right")                              # Infoway: beaten, nothing starts
     e.tap("fire")
     e.run(3)
     check("a beaten stage is not played again", e["state"] == 5 and e["level"] == 8,
@@ -251,11 +291,13 @@ def lives():
     check("game over shows the password", e["state"] == 6 and digits(e) == password_of(0x100),
           (e["state"], digits(e)))
     cancel(e)
-    check("losing the last life goes back to the stage grid", e["state"] == 5 and e["level"] == 0,
+    check("losing the last life goes back to the stage grid", e["state"] == 5 and e["level"] == 4,
           (e["state"], e["level"], e["lives"]))
     lines = {e.frame()[0] for _ in range(20)}
     check("the game over banner keeps 262 lines", lines == {262}, lines)
     e.run(130)
+    e.tap("left")
+    e.tap("up")                                 # the first tile
     e.tap("fire")
     e.run(3)
     check("and the stage can be tried again with new lives", (e["state"], e["lives"]) == (1, 3),
@@ -517,6 +559,8 @@ def hit_points():
     e.tap("fire")
     e.run(3)
     cancel(e)
+    e.tap("left")
+    e.tap("up")                                 # the first tile
     e.tap("fire")
     e.run(3)
     check("a new stage starts with full HP", e["level"] == 1 and e["php"] == 8,
@@ -1051,6 +1095,7 @@ if __name__ == "__main__":
     boot_any_bank()
     boss_and_save()
     armored()
+    boss_weakness()
     stage_select()
     lives()
     password()

@@ -499,6 +499,7 @@ StepIfFloor subroutine
 ; per stage: walk speed mask (0 = every frame), hop period, shot period, mode
 BF_FLY      = 1
 BF_TELE     = 2
+BossWeak:   .byte 3,   8,   4,   6,   1,   7,   2,   5      ; the weapon each boss is weak to
 BossMask:   .byte 1,   1,   1,   1,   0,   1,   1,   0,   1
 BossHop:    .byte 64,  60,  0,   0,   100, 0,   70,  56,  0
 BossShot:   .byte 60,  130, 90,  50,  120, 60,  65,  48,  80
@@ -567,7 +568,11 @@ Boss subroutine
 .arc
     lda jclk
     cmp #24
-    bcs .walk
+    bcc .rise
+    lda #72                 ; landed: back on the floor, whatever the arc added up to
+    sta enY
+    jmp .walk
+.rise
     tax
     lda ArcTab,x
     asl                     ; twice the height: the player can run under it
@@ -980,7 +985,8 @@ HitEnemy subroutine
     lsr
     beq .vulnerable
     cmp weapon              ; armored: only that weapon gets through
-    bne .clink
+    beq .vulnerable
+    jmp .clink
 .vulnerable
     lda enType,y
     and #$0F
@@ -1005,12 +1011,21 @@ HitEnemy subroutine
     lda jclk
     beq .clink
 .exposed
-    lda level               ; weak to the previous stage's weapon
-    beq .one
-    cmp #FIRST_CASTLE
-    bcs .one                ; castle bosses have no weakness
+    lda level               ; weak to the weapon before it in the chain
+    cmp #8
+    bcs .one                ; the intro and castle bosses have no weakness
+    txa
+    pha                     ; (X is the enemy)
+    ldx level
+    lda BossWeak,x
     cmp weapon
-    bne .one
+    beq .weak
+    pla
+    tax
+    jmp .one
+.weak
+    pla
+    tax
     lda enHP,x
     sec
     sbc #3

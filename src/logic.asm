@@ -344,8 +344,8 @@ EnterPass subroutine
     FAR 6, PassInit
     rts
 
-; a new game plays the first stage (Chaos City) straight away. After that: the
-; cursor goes to the first stage still to play, the castle once all eight are beaten
+; a new game plays the first stage (Chaos City) straight away. After that the
+; stage select always starts with the cursor on the middle tile
 EnterSelect subroutine
     lda beaten+1            ; the intro stage's bit
     lsr
@@ -365,16 +365,7 @@ EnterSelect subroutine
     sta AUDV1
     sta sfxT
     sta weapon
-    ldx #0
-.find
-    lda GridLevel,x
-    jsr StageOpen
-    bne .found
-    inx
-    cpx #9
-    bne .find
-    ldx #0
-.found
+    ldx #4                  ; the cursor always starts on the middle tile
     stx level
     rts
 

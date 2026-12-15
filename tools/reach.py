@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Can every room be finished? Searches with the game's own player code
+"""Can every room be finished with a plain joystick (Up jumps, from the ground
+only; no Genesis C button)? Searches with the game's own player code
 (PlayerInput and PlayerPhysics), run in the emulator. In normal rooms the door
 must be reachable and the enemies shootable; in castle boss rooms every position of the weak point must be
 in the line of fire. Enemies are ignored."""
@@ -62,7 +63,7 @@ def core_exposed(e, grid):
     """Castle boss room: True when a shot can reach the weak point wherever it
     is on its way. Returns (ok, positions never in the line of fire)."""
     e.mpu.sp = 0xFF
-    i = e["level"] - 8
+    i = e["level"] - 9
     table = lambda name: e.read(e.sym[name] + i)
     e.bank = 3
     top, bottom, left, right = map(table, ("CsTop", "CsBottom", "CsLeft", "CsRight"))
@@ -91,7 +92,7 @@ def enemies_exposed(e, grid):
     missing = {(c, r) for r, line in enumerate(grid) for c, ch in enumerate(line)
                if ch in "1245abde"}
     level = e["level"]
-    weapon = (level - 1) % 8 + 1            # what armoured enemies take
+    weapon = ((level if level < 8 else level - 1) - 1) % 8 + 1  # what armoured enemies take
     reach = {2: 6, 8: 7}.get(weapon, 20)    # in columns, for the short weapons
 
     def shot(e):
@@ -154,8 +155,10 @@ def run(e, node, held, delay, length, goal):
         buttons = held if f >= delay and not (release and f >= length) else 0
         if not release and not jump and f >= length:
             buttons = 0
+        if jump and not (release and f >= length):
+            buttons |= UP                       # joystick only: Up is the jump
         e["buttons"] = buttons
-        e["pressed"] = (jump if f == 0 else 0)
+        e["pressed"] = (UP if jump and f == 0 else 0)
         e["frame"] = f & 0xFF
         call(e, "PlayerInput")
         call(e, "PlayerPhysics")
@@ -177,7 +180,7 @@ def main():
     bad = 0
     for level, rooms in enumerate(levels):
         for room, data in enumerate(rooms):
-            if data["boss"] and level < 8:
+            if data["boss"] and level < 9:
                 continue                        # flat rooms, nothing to climb
             if only and f"{level+1}.{room+1}" not in only:
                 continue
@@ -201,7 +204,7 @@ def main():
                 if not door_reachable(e):
                     bad += 1
                     print(f"{where}: door not reached", flush=True)
-    print(f"{sum(map(len, levels)) - 8} rooms checked, {bad} failed")
+    print(f"{sum(map(len, levels)) - 9} rooms checked, {bad} failed")
     sys.exit(1 if bad else 0)
 
 

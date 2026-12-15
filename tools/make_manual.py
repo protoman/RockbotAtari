@@ -295,10 +295,11 @@ def build():
         "<b>Fire</b> on the title screen starts <b>Chaos City</b>; beat it and you get the <b>stage "
         "select</b>, a grid with the eight masters. Move the cursor and press fire to enter a stage. "
         "Play them in <b>any order</b>: each master you beat gives you its weapon, and its tile goes dark. You have "
-        "<b>3 lives</b> per try; lose them all and you are back at the grid.",
+        "<b>3 lives</b> per try; lose them all and you are back at the grid. Entered a stage without "
+        "the right weapon? Let enemies or spikes take your three lives on purpose: the game over "
+        "sends you back to the grid to pick another stage.",
         "The middle tile is <b>Dr. Destrin's castle</b>: locked until all eight masters are beaten, "
         "then its five stages follow one another.",
-        "<b>RESET</b> brings you back to the title screen at any time.",
         "Leave the title screen alone for 8 seconds and a <b>demo</b> plays. Press any button to stop it."])
     s += [P("Controls", H2)]
     rows = [[P("ACTION", HEAD), P("JOYSTICK", HEAD), P("GENESIS PAD", HEAD)],
@@ -314,9 +315,8 @@ def build():
           P("Set the <b>left difficulty switch</b> to <b>A</b> for <b>hard mode</b>: every hit costs "
             "<b>2</b> bars of energy instead of 1, and a capsule gives 1 bar instead of 2. The marks "
             "on the title screen turn red. Switch back to B for the normal game, even in mid-stage.")]
-    s += [Spacer(1, 4), P("<b>Changing weapons.</b> Each press moves to the next weapon you own. "
-                          "The color of your robot tells you which one is ready: purple is the plain "
-                          "Rock Buster (see the Weapons page for the others).")]
+    s += [Spacer(1, 2), P("<b>Changing weapons.</b> The color of your robot shows the ready one; "
+                          "purple is the plain Rock Buster (see the Weapons page).")]
     s += [PageBreak()]
 
     # --- page 4: how to play

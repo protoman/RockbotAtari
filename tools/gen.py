@@ -13,6 +13,14 @@ MAX_ROWS = 128
 ENEMY_TYPES = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 11, "7": 12, "8": 13}
 ARMORED = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 11, "g": 12, "h": 13}
 BOSS = 6
+# The weakness chain (as in the PC game): Ape, Dynamite, Mage, Seahorse, Daisie,
+# Techno, Mummy, Spike, and round again. Levels in that order; each stage's
+# armored enemies and boss are weak to the weapon of the one before it.
+CHAIN = [1, 6, 5, 3, 2, 0, 4, 7]
+WEAK = {CHAIN[i]: CHAIN[i - 1] + 1 for i in range(8)}          # level -> weapon id
+ARMOR_WEAPON = dict(WEAK)
+for k in range(5):                                             # castle: the chain goes on
+    ARMOR_WEAPON[9 + k] = CHAIN[(7 + k) % 8] + 1
 FIRST_CASTLE = 9            # levels 10-14 are the castle
 
 # ---------------------------------------------------------------- level text
@@ -222,11 +230,9 @@ def build_room(room, rows, level, number):
             elif ch in ENEMY_TYPES:
                 enemies.append((ENEMY_TYPES[ch], c, r))
             elif ch in ARMORED:
-                if level in (0, 8):
-                    sys.exit(f"{where}: Infoway and the intro stage cannot have armored enemies")
-                # the previous stage's weapon; the castle starts again from the last stage's
-                armor = level if level < 8 else level - 1
-                enemies.append((ARMORED[ch] | ((armor - 1) % 8 + 1) << 4, c, r))
+                if level in (1, 8):
+                    sys.exit(f"{where}: Deep Jungle (first of the chain) and the intro stage cannot have armored enemies")
+                enemies.append((ARMORED[ch] | ARMOR_WEAPON[level] << 4, c, r))
             elif ch == "B":
                 enemies.append((BOSS, c, r))
     if start is None:

@@ -83,6 +83,23 @@ PassInit subroutine
     lda #0
     sta pCur
     sta pRow
+    jsr PwView
+    bcc .edit
+    lda #4
+    sta pRow                ; only showing it: OK is the selected one
+.edit
+    rts
+
+; carry set when the screen only shows the password (after a stage or a game over)
+PwView subroutine
+    lda pFrom
+    beq .edit               ; the title and the grid may edit it
+    cmp #ST_SELECT
+    beq .edit
+    sec
+    rts
+.edit
+    clc
     rts
 
 ; the digits as a progress: carry set (and beaten changed) when it is a real one
@@ -152,6 +169,16 @@ PassApply subroutine
 PassUpdate subroutine
     ldx pCur
     ldy pRow
+    jsr PwView
+    bcc .editing
+    ldx #0
+    lda pressed
+    and #BTN_FIRE|BTN_JUMP
+    beq .viewDone
+    ldx #$80                ; OK: on to the grid
+.viewDone
+    rts
+.editing
     lda pressed
     and #BTN_FIRE|BTN_JUMP
     beq .move
@@ -306,12 +333,24 @@ PassKernel subroutine
     bne .cancelColor
     lda #C_1C
 .cancelColor
+    ldx pFrom
+    beq .showCancel
+    cpx #ST_SELECT
+    beq .showCancel
+    lda #0                  ; only OK is offered: CANCEL stays dark
+.showCancel
     jsr PwTextColor
     PWTEXT PwBack
     jsr PwDraw2x
     ldx #6
     jsr PwBlank
     lda #C_1C
+    ldx pFrom
+    beq .showHint
+    cpx #ST_SELECT
+    beq .showHint
+    lda #0                  ; nothing to mark here
+.showHint
     jsr PwTextColor
     PWTEXT PwFire
     jsr PwDraw1x
